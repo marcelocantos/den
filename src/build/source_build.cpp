@@ -459,6 +459,24 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         mark_keg_owned(dest, name, version, indexed ? indexed->version_scheme : 0, &receipt);
         return dest;
     };
+    const auto discard_ruby_keg = [&](bool created_parent) {
+        std::error_code ec;
+        fs::remove_all(dest, ec);
+        if (!ec && created_parent)
+            fs::remove(dest.parent_path(), ec); // only if no other versions are present
+    };
+    const auto prepare_ruby_keg = [&]() {
+        const bool created_parent = fs::create_directories(dest.parent_path());
+        const bool created_keg = fs::create_directory(dest);
+        try {
+            mark_pour_incomplete(dest);
+        } catch (...) {
+            if (created_keg)
+                discard_ruby_keg(created_parent);
+            throw;
+        }
+        return created_parent;
+    };
 
     std::cout << "==> Building " << name << " " << version << " from source\n";
 
@@ -530,8 +548,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
                 f << formula_source;
             }
 
-            fs::create_directories(dest);
-            mark_pour_incomplete(dest);
+            const bool created_parent = prepare_ruby_keg();
             auto cmd = ruby_sandbox_env +
                        bundled_ruby_command(config, ruby_dir, formula_file, name, version);
             SPDLOG_INFO("bundled ruby build: {}", cmd);
@@ -544,8 +561,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
                 return claim();
             }
             if (auto mismatch = ruby_sha_mismatch(ruby_output)) {
-                std::error_code ec;
-                fs::remove_all(dest, ec);
+                discard_ruby_keg(created_parent);
                 throw UserError(*mismatch);
             }
             SPDLOG_WARN("bundled ruby build failed (rc={}{}), falling back", ruby_rc,
@@ -556,8 +572,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
             SPDLOG_WARN("bundled ruby output (tail): {}",
                         ruby_output.size() > 2000 ? ruby_output.substr(ruby_output.size() - 2000)
                                                   : ruby_output);
-            std::error_code ec;
-            fs::remove_all(dest, ec);
+            discard_ruby_keg(created_parent);
         }
     }
 #endif
@@ -587,8 +602,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         }
 
         if (!build_script.empty()) {
-            fs::create_directories(dest);
-            mark_pour_incomplete(dest);
+            const bool created_parent = prepare_ruby_keg();
             auto cmd = ruby_sandbox_env + shell_quote(brew.string()) + " ruby " +
                        shell_quote(build_script) + " " + shell_quote(formula_file.string()) + " " +
                        shell_quote(config.store.string()) + " " +
@@ -604,15 +618,13 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
                 return claim();
             }
             if (auto mismatch = ruby_sha_mismatch(ruby_output)) {
-                std::error_code ec;
-                fs::remove_all(dest, ec);
+                discard_ruby_keg(created_parent);
                 throw UserError(*mismatch);
             }
             SPDLOG_WARN("ruby build failed (rc={}), falling back to parser", ruby_rc);
             ruby_failure = "`brew ruby` build failed (exit " + std::to_string(ruby_rc) + ")" +
                            last_output_line(ruby_output);
-            std::error_code ec;
-            fs::remove_all(dest, ec);
+            discard_ruby_keg(created_parent);
         }
     }
 

@@ -110,8 +110,8 @@ struct SourceBuildReceipt {
 };
 
 /// Record that den poured or built the keg at `keg` (a `store/<name>/<version>`
-/// directory). No-op, with a warning, if that directory is missing. Safe to
-/// call only for a keg den just created — never for one found already present.
+/// directory). Throws if the receipt cannot be installed or the pending
+/// marker cannot be removed. Call only for a keg den just created.
 /// `version_scheme` is the formula's Homebrew version_scheme at pour time,
 /// recorded so upgrade ordering can compare (version_scheme, version).
 /// A source build passes `source`, recorded as "built_from_source": true plus
