@@ -305,6 +305,38 @@ TEST_CASE("a receipt-less cellar directory is not treated as an unfinished den p
     CHECK(slurp(keg_file) == "prefix=@@HOMEBREW_PREFIX@@\n");
     CHECK(is_installed(store, "hello", "1.0"));
 }
+TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
+    Tmp tmp("den-hunt-inuse-");
+    auto keg_file = tmp.path / "Cellar" / "pkg" / "1.0" / "bin" / "tool";
+    write_bytes(keg_file, "tool\n");
+    int fd = ::open(keg_file.c_str(), O_RDONLY);
+    REQUIRE(fd >= 0);
+    struct CloseFd {
+        int fd;
+        ~CloseFd() { ::close(fd); }
+    } closer{fd};
+
+    const char* old_path = ::getenv("PATH");
+    REQUIRE(old_path != nullptr);
+    const std::string saved(old_path);
+    struct RestorePath {
+        std::string saved;
+        ~RestorePath() { ::setenv("PATH", saved.c_str(), 1); }
+    } restore{saved};
+    REQUIRE(::setenv("PATH", "/usr/bin:/bin", 1) == 0);
+
+    auto blind = files_in_use_under(tmp.path / "Cellar" / "pkg" / "1.0");
+    DaemonState state;
+    state.pending.push_back({"pkg", "1.0", "2.0", 0, 0});
+    int calls = 0;
+    auto pass = run_upgrade_pass(tmp.path / "Cellar", tmp.path / "home", state,
+                                 [&](const PendingUpgrade&) { ++calls; });
+    CHECK(blind.probe == InUseProbe::Unknown);
+    CHECK(calls == 0);
+    CHECK(pass.applied.empty());
+    REQUIRE(pass.deferred.size() == 1);
+    CHECK(pass.deferred[0].reason == "in-use check did not run");
+}
 TEST_CASE("write_daemon_state leaves the previous file when the new write is short") {
     Tmp tmp("den-hunt-state-");
     DaemonState good;

@@ -111,11 +111,18 @@ UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_h
 
         fs::path installed_keg = cellar / pu.name / pu.installed;
 
-        std::vector<fs::path> held = files_in_use_under(installed_keg);
-        if (!held.empty()) {
-            DeferredUpgrade du{pu.name, pu.installed, pu.available, "binary in use"};
-            SPDLOG_INFO("upgrade_pass: deferring {} {} -> {} ({} file(s) in use)", pu.name,
-                        pu.installed, pu.available, held.size());
+        const FilesInUse held = files_in_use_under(installed_keg);
+        if (held.probe != InUseProbe::NotInUse) {
+            const char* reason = held.probe == InUseProbe::InUse ? "binary in use"
+                                                                 : "in-use check did not run";
+            DeferredUpgrade du{pu.name, pu.installed, pu.available, reason};
+            if (held.probe == InUseProbe::InUse) {
+                SPDLOG_INFO("upgrade_pass: deferring {} {} -> {} ({} file(s) in use)", pu.name,
+                            pu.installed, pu.available, held.files.size());
+            } else {
+                SPDLOG_INFO("upgrade_pass: deferring {} {} -> {} (in-use check did not run)",
+                            pu.name, pu.installed, pu.available);
+            }
             record_deferral(state, du);
             result.deferred.push_back(du);
             still_pending.push_back(pu); // re-attempt next pass

@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <set>
 #include <string>
 #include <system_error>
@@ -43,19 +44,22 @@ fs::path canonical_or_normal(const fs::path& p) {
 }
 
 // Collect every regular file (following the directory tree, not symlinks out
-// of it) under a keg root. Defensive against permission errors and races: a
-// failed entry is skipped, not fatal.
-std::vector<fs::path> regular_files_under(const fs::path& keg_root) {
+// of it) under a keg root. nullopt means the keg's tree could not be listed,
+// which is not the same as an empty keg. A failed entry mid-walk is skipped.
+std::optional<std::vector<fs::path>> regular_files_under(const fs::path& keg_root) {
     std::vector<fs::path> files;
     std::error_code ec;
-    if (!fs::exists(keg_root, ec) || ec)
+    const bool exists = fs::exists(keg_root, ec);
+    if (ec)
+        return std::nullopt;
+    if (!exists)
         return files;
 
     fs::recursive_directory_iterator it(keg_root, fs::directory_options::skip_permission_denied,
                                         ec);
     if (ec) {
         SPDLOG_DEBUG("inuse: cannot iterate {}: {}", keg_root.string(), ec.message());
-        return files;
+        return std::nullopt;
     }
     fs::recursive_directory_iterator end;
     for (; it != end; it.increment(ec)) {
@@ -78,11 +82,11 @@ std::vector<fs::path> regular_files_under(const fs::path& keg_root) {
 // emits one record per open file; we only care about the `n` (name) field.
 //
 // Defensive notes:
-//   - posix_spawnp failure (lsof missing) → empty set (treat as "unknown").
+//   - pipe() or posix_spawnp failure → nullopt (the probe did not run).
 //   - lsof exits non-zero when *none* of the listed files are open; that is
 //     the common case, not an error, so we still parse whatever it printed.
 //   - We cap argument count per invocation to stay well under ARG_MAX.
-std::set<fs::path> lsof_open_names(const std::vector<fs::path>& paths) {
+std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& paths) {
     std::set<fs::path> open;
     if (paths.empty())
         return open;
@@ -115,8 +119,8 @@ std::set<fs::path> lsof_open_names(const std::vector<fs::path>& paths) {
 
         int pipefd[2];
         if (::pipe(pipefd) != 0) {
-            SPDLOG_DEBUG("inuse: pipe() failed: {}", std::strerror(errno));
-            return open; // give up defensively
+            SPDLOG_WARN("inuse: pipe() failed: {}", std::strerror(errno));
+            return std::nullopt;
         }
 
         posix_spawn_file_actions_t actions;
@@ -133,10 +137,9 @@ std::set<fs::path> lsof_open_names(const std::vector<fs::path>& paths) {
         ::close(pipefd[1]); // parent never writes
 
         if (rc != 0) {
-            SPDLOG_WARN("inuse: cannot spawn lsof: {} — assuming files not in use",
-                        std::strerror(rc));
+            SPDLOG_WARN("inuse: cannot spawn lsof: {}", std::strerror(rc));
             ::close(pipefd[0]);
-            return open;
+            return std::nullopt;
         }
 
         // Drain child stdout.
@@ -189,7 +192,7 @@ std::set<fs::path> lsof_open_names(const std::vector<fs::path>& paths) {
 //   - /proc may be unreadable for processes owned by other users; those pids
 //     are skipped, not fatal.
 //   - PIDs are transient: a directory may vanish between listing and reading.
-std::set<fs::path> proc_open_names(const std::set<fs::path>& targets) {
+std::optional<std::set<fs::path>> proc_open_names(const std::set<fs::path>& targets) {
     std::set<fs::path> open;
     if (targets.empty())
         return open;
@@ -197,8 +200,8 @@ std::set<fs::path> proc_open_names(const std::set<fs::path>& targets) {
     std::error_code ec;
     fs::directory_iterator proc("/proc", ec);
     if (ec) {
-        SPDLOG_DEBUG("inuse: cannot read /proc: {}", ec.message());
-        return open;
+        SPDLOG_WARN("inuse: cannot read /proc: {}", ec.message());
+        return std::nullopt;
     }
     fs::directory_iterator end;
     for (; proc != end; proc.increment(ec)) {
@@ -266,46 +269,59 @@ bool is_file_in_use(const fs::path& file) {
 
 #if defined(__APPLE__)
     auto open = lsof_open_names({file});
-    return open.count(canon) > 0;
+    if (!open)
+        return false;
+    return open->count(canon) > 0;
 #elif defined(__linux__)
     auto open = proc_open_names({canon});
-    return open.count(canon) > 0;
+    if (!open)
+        return false;
+    return open->count(canon) > 0;
 #else
     SPDLOG_DEBUG("inuse: no in-use detector for this platform — assuming not in use");
     return false;
 #endif
 }
 
-std::vector<fs::path> files_in_use_under(const fs::path& keg_root) {
-    std::vector<fs::path> result;
-    std::vector<fs::path> files = regular_files_under(keg_root);
-    if (files.empty())
+FilesInUse files_in_use_under(const fs::path& keg_root) {
+    FilesInUse result;
+    auto files = regular_files_under(keg_root);
+    if (!files) {
+        result.probe = InUseProbe::Unknown;
+        return result;
+    }
+    if (files->empty())
         return result;
 
     // Map canonical → original path so we can return the caller's view.
     std::vector<std::pair<fs::path, fs::path>> canon_to_orig;
-    canon_to_orig.reserve(files.size());
-    for (const auto& f : files)
+    canon_to_orig.reserve(files->size());
+    for (const auto& f : *files)
         canon_to_orig.emplace_back(canonical_or_normal(f), f);
 
 #if defined(__APPLE__)
-    std::set<fs::path> open = lsof_open_names(files);
+    auto open = lsof_open_names(*files);
 #elif defined(__linux__)
     std::set<fs::path> targets;
     for (const auto& [canon, orig] : canon_to_orig)
         targets.insert(canon);
-    std::set<fs::path> open = proc_open_names(targets);
+    auto open = proc_open_names(targets);
 #else
-    std::set<fs::path> open;
+    std::optional<std::set<fs::path>> open = std::set<fs::path>{};
 #endif
 
-    if (open.empty())
+    if (!open) {
+        result.probe = InUseProbe::Unknown;
+        return result;
+    }
+    if (open->empty())
         return result;
 
+    result.probe = InUseProbe::InUse;
     std::set<fs::path> seen;
     for (const auto& [canon, orig] : canon_to_orig) {
-        if (open.count(canon) && seen.insert(orig).second)
-            result.push_back(orig);
+        if (open->count(canon) && seen.insert(orig).second)
+            result.files.push_back(orig);
     }
     return result;
 }

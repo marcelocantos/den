@@ -832,7 +832,9 @@ void apply_daemon_upgrade(const Config& config, PackageProvider& provider, const
     };
     opts.refused_dependent_holds_batch = true;
     opts.upgrade_dependents = true;
-    opts.keg_in_use = [](const fs::path& keg) { return !files_in_use_under(keg).empty(); };
+    opts.keg_in_use = [](const fs::path& keg) {
+        return files_in_use_under(keg).probe != InUseProbe::NotInUse;
+    };
     if (const TrustPolicy policy = current_trust_policy(config);
         policy.unattended && !opts.plan_only) {
         opts.screen_dependents = [&config, &idx, policy](const std::vector<VersionChange>& cs) {

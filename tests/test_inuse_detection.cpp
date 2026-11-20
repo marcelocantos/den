@@ -223,9 +223,10 @@ TEST_SUITE("inuse_detection") {
 
         // Bulk scanner: returns paths under the keg that are in use.
         auto held = den::files_in_use_under(cellar_root / "curl" / "8.5.0");
-        CHECK(!held.empty());
+        CHECK(held.probe == den::InUseProbe::InUse);
+        CHECK(!held.files.empty());
         bool found_a = false;
-        for (const auto& p : held) {
+        for (const auto& p : held.files) {
             if (p == lib_a) {
                 found_a = true;
             }
