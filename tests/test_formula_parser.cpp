@@ -361,6 +361,139 @@ end
         CHECK(std::string(to_string(FormulaComplexity::Complex)) == "complex");
         CHECK(std::string(to_string(FormulaComplexity::Unsupported)) == "unsupported");
     }
+
+    // Class-body depends_on, grouped the way Homebrew's published JSON
+    // groups them. Blocks that the JSON omits (head, on_linux, :or_older)
+    // must not contribute. :or_newer blocks must.
+    TEST_CASE("class-body depends_on are grouped and platform-filtered") {
+        std::string src = R"(class Fake < Formula
+  url "https://example.com/fake-1.0.tar.gz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  depends_on "oniguruma"
+  depends_on "pkgconf" => [:build, :test]
+  depends_on "extra" => :optional
+  depends_on "hint" => :recommended
+  depends_on "check" => :test
+  depends_on "nolink" => :no_linkage
+  depends_on "both" => [:build, :no_linkage]
+  depends_on "bash" # comment after the name is not part of it
+  depends_on :macos
+  depends_on xcode: :build
+
+  on_linux do
+    depends_on "systemd"
+  end
+
+  on_intel do
+    depends_on "nasm" => :build
+  end
+
+  head do
+    depends_on "autoconf" => :build
+  end
+
+  on_sonoma :or_older do
+    depends_on "coreutils" => :build
+  end
+
+  on_sequoia :or_newer do
+    depends_on "gcc"
+  end
+
+  def install
+    system "make", "install"
+  end
+end
+)";
+        auto p = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_tahoe");
+        CHECK(p.complexity == FormulaComplexity::Simple);
+        CHECK(p.runtime_deps == std::vector<std::string>{"oniguruma", "nolink", "bash", "gcc"});
+        CHECK(p.build_deps == std::vector<std::string>{"pkgconf", "both"});
+        CHECK(p.test_deps == std::vector<std::string>{"pkgconf", "check"});
+        CHECK(p.optional_deps == std::vector<std::string>{"extra"});
+        CHECK(p.recommended_deps == std::vector<std::string>{"hint"});
+        CHECK(p.no_linkage_deps == std::vector<std::string>{"nolink", "both"});
+
+        auto linux = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_linux");
+        CHECK(std::find(linux.runtime_deps.begin(), linux.runtime_deps.end(), "systemd") !=
+              linux.runtime_deps.end());
+        auto intel = parse_formula(src, "/opt/den/fake/1.0", "fake", "x86_64_linux");
+        CHECK(intel.build_deps == std::vector<std::string>{"pkgconf", "both", "nasm"});
+        CHECK(intel.runtime_deps ==
+              std::vector<std::string>{"oniguruma", "nolink", "bash", "systemd"});
+        auto sonoma = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_sonoma");
+        CHECK(sonoma.build_deps == std::vector<std::string>{"pkgconf", "both", "coreutils"});
+        CHECK(sonoma.runtime_deps == std::vector<std::string>{"oniguruma", "nolink", "bash"});
+    }
+
+    TEST_CASE("conditional depends_on downgrades the formula to COMPLEX") {
+        std::string src = R"(class Fake < Formula
+  url "https://example.com/fake-1.0.tar.gz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  depends_on "llvm" => :build if DevelopmentTools.clang_build_version <= 1400
+
+  def install
+    system "make", "install"
+  end
+end
+)";
+        auto p = parse_formula(src, "/opt/den/fake/1.0", "fake");
+        CHECK(p.complexity == FormulaComplexity::Complex);
+        CHECK(has_marker(p, "depends_on"));
+        CHECK(p.build_deps.empty());
+        CHECK(p.runtime_deps.empty());
+        REQUIRE(!p.build_commands.empty());
+    }
+
+    TEST_CASE("unrecognised depends_on tag downgrades the formula to COMPLEX") {
+        std::string src = R"(class Fake < Formula
+  url "https://example.com/fake-1.0.tar.gz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  depends_on "weird" => :linkage
+
+  def install
+    system "make", "install"
+  end
+end
+)";
+        auto p = parse_formula(src, "/opt/den/fake/1.0", "fake");
+        CHECK(p.complexity == FormulaComplexity::Complex);
+        CHECK(has_marker(p, "depends_on"));
+        CHECK(p.runtime_deps.empty());
+        CHECK(p.build_deps.empty());
+    }
+
+    TEST_CASE("dynamic names, tags and class-body conditionals require Ruby") {
+        for (const auto* declaration : {
+                 "depends_on \"#{dynamic_name}\"",
+                 "depends_on \"tool\" => [:build, dynamic_tag]",
+                 "depends_on \"tool\" :build",
+                 "if option\n    depends_on \"one\"\n  else\n    depends_on \"two\"\n  end",
+                 "if option then depends_on \"tool\" end",
+                 "self.depends_on \"tool\"",
+             }) {
+            CAPTURE(declaration);
+            const auto source = std::string("class Fake < Formula\n  ") + declaration +
+                                "\n  def install\n    system \"make\"\n  end\nend\n";
+            const auto parsed = parse_formula(source, "/prefix", "fake");
+            CHECK(parsed.complexity == FormulaComplexity::Complex);
+            CHECK(has_marker(parsed, "depends_on"));
+            CHECK(parsed.build_deps.empty());
+            CHECK(parsed.runtime_deps.empty());
+        }
+    }
+
+    TEST_CASE("a formula inheriting dependency declarations requires Ruby") {
+        const std::string source = R"(class Fake < PortableFormula
+  def install
+    system "make"
+  end
+end
+)";
+        const auto parsed = parse_formula(source, "/prefix", "fake", "arm64_linux");
+        CHECK(parsed.complexity == FormulaComplexity::Complex);
+        CHECK(has_marker(parsed, "formula-inheritance"));
+    }
 }
 
 } // namespace den

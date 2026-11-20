@@ -407,7 +407,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
     // "user/repo/name" is looked up qualified and built into Cellar/<name>.
     const std::string name = keg_name(requested);
     // Validate before any store path, shell, or brew fallback uses the name.
-    if (!is_valid_package_name(name)) {
+    if (name.contains('/') || !is_valid_package_name(name)) {
         throw UserError("invalid package name: " + name);
     }
 
@@ -734,7 +734,9 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
     bool used_formula = false;
     try {
         if (!formula_source.empty()) {
-            auto parsed = parse_formula(formula_source, opt.string(), name);
+            const auto tags = bottle_tag_candidates(config.arch, config.macos_version);
+            auto parsed = parse_formula(formula_source, opt.string(), name,
+                                        tags.empty() ? std::string_view{} : tags.front());
 
             if (parsed.complexity != FormulaComplexity::Simple) {
                 // Soundness invariant: never use parser output for a formula

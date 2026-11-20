@@ -313,6 +313,46 @@ TEST_SUITE("multi_provider::go") {
         }
         CHECK(fs::exists(tmp.path / "providers" / "go" / "gofumpt"));
     }
+
+    // 🎯T77 — full module paths, with and without an @version suffix.
+    // Uses a temp DEN_HOME (and the harness's isolated Homebrew prefix).
+    // Never touches ~/go or the machine Homebrew prefix.
+    TEST_CASE("module path @version installs and materialises into env bin") {
+        if (!have_tool("go")) {
+            MESSAGE("skipping: go toolchain not available");
+            return;
+        }
+        TempDir tmp;
+        const char* spec = "mvdan.cc/gofumpt@v0.7.0";
+        auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
+        REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
+        CHECK(out.find("invalid package name") == std::string::npos);
+        const auto bin = tmp.path / "envs" / "ROOT" / "bin" / "gofumpt";
+        CHECK_MESSAGE(fs::is_symlink(bin), "gofumpt was not linked into env bin/:\n" << out);
+        CHECK(fs::is_regular_file(bin));
+        CHECK(fs::exists(tmp.path / "providers" / "go" / "mvdan.cc" / "gofumpt@v0.7.0"));
+        auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
+        CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
+        CHECK_FALSE(fs::is_symlink(bin));
+    }
+
+    TEST_CASE("module path without version installs and materialises into env bin") {
+        if (!have_tool("go")) {
+            MESSAGE("skipping: go toolchain not available");
+            return;
+        }
+        TempDir tmp;
+        const char* spec = "github.com/rakyll/hey";
+        auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
+        REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
+        CHECK(out.find("invalid package name") == std::string::npos);
+        const auto bin = tmp.path / "envs" / "ROOT" / "bin" / "hey";
+        CHECK_MESSAGE(fs::is_symlink(bin), "hey was not linked into env bin/:\n" << out);
+        CHECK(fs::is_regular_file(bin));
+        auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
+        CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
+        CHECK_FALSE(fs::is_symlink(bin));
+    }
 }
 
 // ---------------------------------------------------------------------------

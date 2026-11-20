@@ -23,11 +23,11 @@ constexpr const char* kLedgerDir = "prefix-links";
 constexpr const char* kVersionDir = "prefix-linked";
 
 fs::path ledger_path(const PrefixLinkContext& ctx, const std::string& name) {
-    return ctx.state_dir / kLedgerDir / name;
+    return ctx.state_dir / kLedgerDir / package_storage_name(name);
 }
 
 fs::path version_path(const PrefixLinkContext& ctx, const std::string& name) {
-    return ctx.state_dir / kVersionDir / name;
+    return ctx.state_dir / kVersionDir / package_storage_name(name);
 }
 
 /// A ledger line is "<link>\t<target>", both absolute and lexically normal.
@@ -50,7 +50,9 @@ Ledger read_ledger(const fs::path& file) {
 void write_ledger(const fs::path& file, const Ledger& ledger) {
     std::error_code ec;
     fs::create_directories(file.parent_path(), ec);
-    auto tmp = file.string() + ".tmp";
+    // '%' is outside the accepted package-key alphabet, so a temp file
+    // cannot collide with a Go version or be enumerated as a package.
+    auto tmp = file.string() + "%tmp";
     {
         std::ofstream out(tmp, std::ios::trunc);
         if (!out) {
@@ -70,16 +72,12 @@ void write_ledger(const fs::path& file, const Ledger& ledger) {
 /// Every link path den's ledgers record, across all ROOT packages.
 std::set<fs::path> all_ledger_links(const PrefixLinkContext& ctx) {
     std::set<fs::path> out;
-    std::error_code ec;
-    auto dir = ctx.state_dir / kLedgerDir;
-    if (!fs::is_directory(dir, ec)) {
-        return out;
-    }
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        if (entry.path().extension() == ".tmp") {
+    for (const auto& name : linked_package_names(ctx.state_dir / kLedgerDir)) {
+        auto path = ledger_path(ctx, name);
+        if (!name.contains('/') && path.extension() == ".tmp") {
             continue;
         }
-        for (const auto& [link, _] : read_ledger(entry.path())) {
+        for (const auto& [link, _] : read_ledger(path)) {
             out.insert(link);
         }
     }
@@ -104,6 +102,21 @@ bool is_under(const fs::path& p, const fs::path& dir) {
     }
     auto rel = p.lexically_normal().lexically_relative(dir.lexically_normal());
     return !rel.empty() && *rel.begin() != "..";
+}
+
+// Do not traverse a prefix symlink while creating or removing nested opt links.
+bool opt_parents_are_directories(const PrefixLinkContext& ctx, const fs::path& link) {
+    for (auto dir = link.parent_path(); dir != ctx.prefix; dir = dir.parent_path()) {
+        if (dir.empty() || dir == dir.root_path()) {
+            return false;
+        }
+        std::error_code ec;
+        const auto type = fs::symlink_status(dir, ec).type();
+        if (type != fs::file_type::directory && type != fs::file_type::not_found) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// Does `target` sit inside something den manages: a keg den poured in the
@@ -357,10 +370,13 @@ PrefixLinkResult link_into_prefix(const PrefixLinkContext& ctx, const fs::path& 
 
 bool link_opt_into_prefix(const PrefixLinkContext& ctx, const fs::path& pkg_path,
                           const std::string& name) {
-    if (!is_valid_package_name(name) || name.find('/') != std::string::npos) {
+    if (!is_valid_package_name(name)) {
         return false;
     }
-    const auto link = (ctx.prefix / "opt" / name).lexically_normal();
+    const auto link = ctx.prefix / "opt" / package_storage_name(name);
+    if (name.contains('/') && !opt_parents_are_directories(ctx, link)) {
+        return false;
+    }
     const auto src = pkg_path.lexically_normal();
     std::error_code ec;
     const auto st = fs::symlink_status(link, ec);
@@ -396,6 +412,10 @@ uint32_t unlink_from_prefix(const PrefixLinkContext& ctx, const std::string& nam
     std::set<fs::path> parents;
     for (const auto& [link, target] : read_ledger(ledger_path(ctx, name))) {
         std::error_code ec;
+        if (name.contains('/') && is_under(link, ctx.prefix / "opt") &&
+            !opt_parents_are_directories(ctx, link.lexically_normal())) {
+            continue;
+        }
         if (!fs::is_symlink(link, ec) || lexical_target(link) != target) {
             continue; // replaced since (by brew, the user, or --overwrite)
         }
@@ -450,14 +470,9 @@ void record_prefix_linked_version(const PrefixLinkContext& ctx, const std::strin
 std::vector<std::string> prefix_linked_names(const PrefixLinkContext& ctx) {
     std::set<std::string> names;
     for (const char* sub : {kLedgerDir, kVersionDir}) {
-        std::error_code ec;
-        auto dir = ctx.state_dir / sub;
-        if (!fs::is_directory(dir, ec)) {
-            continue;
-        }
-        for (const auto& e : fs::directory_iterator(dir, ec)) {
-            if (e.path().extension() != ".tmp") {
-                names.insert(e.path().filename().string());
+        for (auto& name : linked_package_names(ctx.state_dir / sub)) {
+            if (name.contains('/') || fs::path(name).extension() != ".tmp") {
+                names.insert(std::move(name));
             }
         }
     }

@@ -18,6 +18,7 @@
 #include "env/manifest.h"
 #include "provider/homebrew_provider.h"
 #include "provider/stub_provider.h"
+#include "store/link.h"
 #include "store/prefix_link.h"
 #include "store/store.h"
 
@@ -327,6 +328,47 @@ TEST_CASE("prefix link: named envs stay in envs/<slug>") {
     materialise(fx.home, fx.store, "/proj");
     CHECK(fs::is_symlink(env_dir(fx.home, "/proj") / "bin" / "only"));
     CHECK_FALSE(exists_no_follow(fx.prefix / "bin" / "only"));
+}
+
+TEST_CASE("full Go names survive root and named env materialisation and stale cleanup") {
+    PrefixFx f;
+    const std::string module = "example.org/team/tool";
+    const std::string version = "v1.0.0";
+    const auto key = package_storage_name(module);
+    const auto pkg = f.home / "providers" / "go" / key / version;
+    f.write(pkg / "bin" / "tool", "#!/bin/sh\n");
+
+    for (const std::string env : {"/", "/project"}) {
+        auto manifest = read_manifest(f.home, env);
+        manifest.packages["go"][module] = version;
+        write_manifest(f.home, env, manifest);
+    }
+    materialise(f.home, f.store, "/");
+    materialise(f.home, f.store, "/project");
+    const auto named = env_dir(f.home, "/project");
+    const auto ctx = make_prefix_link_context(f.home, f.store);
+    REQUIRE(fs::read_symlink(f.prefix / "bin" / "tool") == pkg / "bin" / "tool");
+    REQUIRE(fs::read_symlink(named / "bin" / "tool") == pkg / "bin" / "tool");
+    CHECK(fs::read_symlink(f.prefix / "opt" / key) == pkg);
+    CHECK(fs::read_symlink(named / "opt" / key) == pkg);
+    CHECK(prefix_linked_version(ctx, module) == version);
+    CHECK(linked_version(named, module) == version);
+
+    fs::remove_all(pkg);
+    auto manifest = read_manifest(f.home, "/");
+    manifest.packages.erase("go");
+    write_manifest(f.home, "/", manifest);
+    manifest = read_manifest(f.home, "/project");
+    manifest.packages.erase("go");
+    write_manifest(f.home, "/project", manifest);
+    materialise(f.home, f.store, "/");
+    materialise(f.home, f.store, "/project");
+    CHECK_FALSE(fs::is_symlink(f.prefix / "bin" / "tool"));
+    CHECK_FALSE(fs::is_symlink(named / "bin" / "tool"));
+    CHECK_FALSE(fs::is_symlink(f.prefix / "opt" / key));
+    CHECK_FALSE(fs::is_symlink(named / "opt" / key));
+    CHECK_FALSE(prefix_linked_version(ctx, module));
+    CHECK_FALSE(linked_version(named, module));
 }
 
 TEST_CASE("prefix link: shell-env puts <prefix>/bin and sbin first") {

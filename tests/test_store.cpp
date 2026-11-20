@@ -173,14 +173,27 @@ TEST_SUITE("link::is_valid_package_name") {
         CHECK(is_valid_package_name("lib_foo"));
         CHECK(is_valid_package_name("a"));
         CHECK(is_valid_package_name("boost+icu"));
+        // Go module paths and an optional @version (🎯T77). The version
+        // suffix may be `latest`, a semver, or a pseudo-version.
+        CHECK(is_valid_package_name("honnef.co/go/tools/cmd/staticcheck"));
+        CHECK(is_valid_package_name("honnef.co/go/tools/cmd/staticcheck@latest"));
+        CHECK(is_valid_package_name("mvdan.cc/gofumpt@v0.7.0"));
+        CHECK(is_valid_package_name(
+            "golang.org/x/tools/cmd/stringer@v0.0.0-20240101120000-abcdefabcdef"));
     }
 
     TEST_CASE("invalid names") {
         CHECK_FALSE(is_valid_package_name(""));
         CHECK_FALSE(is_valid_package_name(".."));
         CHECK_FALSE(is_valid_package_name("../evil"));
+        CHECK_FALSE(is_valid_package_name("foo/../../etc"));
+        CHECK_FALSE(is_valid_package_name("foo//bar"));
+        CHECK_FALSE(is_valid_package_name("/abs/path"));
+        CHECK_FALSE(is_valid_package_name("trailing/"));
         CHECK_FALSE(is_valid_package_name(".hidden"));
         CHECK_FALSE(is_valid_package_name("-starts-with-dash"));
+        CHECK_FALSE(is_valid_package_name("has space"));
+        CHECK_FALSE(is_valid_package_name("x;touch"));
     }
 }
 
@@ -213,6 +226,43 @@ TEST_SUITE("link::link_package") {
         // Verify opt/mypkg symlink.
         CHECK(fs::is_symlink(env / "opt" / "mypkg"));
         CHECK(fs::read_symlink(env / "opt" / "mypkg") == pkg);
+    }
+
+    TEST_CASE("module path with slashes links bin and a nested opt symlink") {
+        TmpDir tmp;
+        auto pkg = tmp.path / "store" / "gofumpt" / "v0.7.0";
+        auto env = tmp.path / "env";
+        fs::create_directories(pkg / "bin");
+        fs::create_directories(env);
+        std::ofstream(pkg / "bin" / "gofumpt") << "#!/bin/sh\n";
+
+        const std::string name = "mvdan.cc/gofumpt@v0.7.0";
+        auto count = link_package(pkg, env, name, {"bin"});
+        CHECK(count == 2);
+        CHECK(fs::is_symlink(env / "bin" / "gofumpt"));
+        CHECK(fs::read_symlink(env / "bin" / "gofumpt") == pkg / "bin" / "gofumpt");
+        CHECK(fs::is_symlink(env / "opt" / "mvdan.cc" / "gofumpt@v0.7.0"));
+        record_linked_version(env, name, "v0.7.0");
+        auto linked = linked_version(env, name);
+        REQUIRE(linked.has_value());
+        CHECK(*linked == "v0.7.0");
+    }
+
+    TEST_CASE("a module key can also be the prefix of another module key") {
+        TmpDir tmp;
+        const auto env = tmp.path / "env";
+        const auto parent = tmp.path / "parent";
+        const auto child = tmp.path / "child";
+        fs::create_directories(parent);
+        fs::create_directories(child);
+
+        REQUIRE(link_package(parent, env, "example.org/tool", {}) == 1);
+        REQUIRE(link_package(child, env, "example.org/tool/cmd", {}) == 1);
+        record_linked_version(env, "example.org/tool", "v1.0.0");
+        record_linked_version(env, "example.org/tool/cmd", "v2.0.0");
+        CHECK(linked_version(env, "example.org/tool") == "v1.0.0");
+        CHECK(linked_version(env, "example.org/tool/cmd") == "v2.0.0");
+        CHECK(fs::is_empty(parent));
     }
 
     TEST_CASE("handles nested directories in share") {

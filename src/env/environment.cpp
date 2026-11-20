@@ -98,6 +98,38 @@ compute_versioned_skips(const std::map<std::string, std::string>& homebrew_resol
     return skip;
 }
 
+/// Remove symlinks under `dir` (recursively, so nested `opt/<module path>`
+/// links are found) whose target sits at `prefix` or inside it. Used when
+/// the package directory is already gone and `unlink_package` cannot walk it.
+uint32_t remove_symlinks_with_prefix(const fs::path& dir, const std::string& prefix) {
+    uint32_t count = 0;
+    std::error_code ec;
+    if (prefix.empty() || fs::symlink_status(dir, ec).type() != fs::file_type::directory) {
+        return count;
+    }
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        std::error_code sym_ec;
+        if (entry.is_symlink(sym_ec)) {
+            auto target = fs::read_symlink(entry.path(), sym_ec);
+            if (!sym_ec) {
+                auto text = target.string();
+                if (text == prefix || text.starts_with(prefix + "/")) {
+                    std::error_code rm_ec;
+                    fs::remove(entry.path(), rm_ec);
+                    if (!rm_ec) {
+                        ++count;
+                    }
+                }
+            }
+            continue;
+        }
+        if (entry.is_directory(ec)) {
+            count += remove_symlinks_with_prefix(entry.path(), prefix);
+        }
+    }
+    return count;
+}
+
 /// Create just the `opt/<name>` symlink for a package that's resolved but
 /// not fully linked (versioned-family loser or keg-only). Returns 1 on
 /// success, 0 otherwise.
@@ -226,7 +258,7 @@ bool is_cellar_keg(const fs::path& pkg_path, const std::string& name) {
 /// ledger-tracked link.
 uint32_t root_opt_link(const PrefixLinkContext& ctx, const fs::path& pkg_path,
                        const std::string& name) {
-    if (pkg_path.string().find("/caskroom/") != std::string::npos) {
+    if (pkg_path.parent_path().parent_path() == ctx.den_home / "caskroom") {
         return 0; // brew keeps no opt link for casks
     }
     if (is_cellar_keg(pkg_path, name)) {
@@ -324,7 +356,7 @@ uint32_t materialise_root(const fs::path& den_home, const fs::path& store, const
 
     for (const auto& [provider_name, pkgs] : per_provider) {
         for (const auto& [entry, _] : pkgs) {
-            manifest_names.insert(keg_name(entry));
+            manifest_names.insert(provider_name == "homebrew" ? keg_name(entry) : entry);
         }
         auto* provider = registry.find(provider_name);
         if (!provider) {
@@ -337,8 +369,9 @@ uint32_t materialise_root(const fs::path& den_home, const fs::path& store, const
         for (const auto& [entry, version] : pkgs) {
             // A tap-qualified entry ("user/repo/name") is looked up in the
             // index by its qualified form; its keg, prefix links and ledger
-            // records all use the bare keg name.
-            const std::string name = keg_name(entry);
+            // records all use the bare keg name. Other providers keep the
+            // full identity, including any module path or version suffix.
+            const std::string name = provider_name == "homebrew" ? keg_name(entry) : entry;
             auto pkg_path = provider->package_root(cfg, name, version);
             if (!fs::exists(pkg_path)) {
                 SPDLOG_WARN("package {}@{} not in store, skipping", name, version);
@@ -348,7 +381,8 @@ uint32_t materialise_root(const fs::path& den_home, const fs::path& store, const
             auto subdirs = subdirs_from(provider->binary_paths(cfg, installed));
             auto current = prefix_linked_version(ctx, name);
 
-            bool opt_only = skip_versioned.count(entry) > 0 || skip_versioned.count(name) > 0;
+            bool opt_only = provider_name == "homebrew" &&
+                            (skip_versioned.count(entry) > 0 || skip_versioned.count(name) > 0);
             const Package* info = nullptr;
             if (provider_name == "homebrew" && idx) {
                 info = idx->find(entry);
@@ -468,7 +502,7 @@ uint32_t materialise_one(const fs::path& den_home, const fs::path& store,
         for (const auto& [entry, version] : pkgs) {
             // A tap-qualified entry ("user/repo/name") is looked up in the
             // index by its qualified form but linked under its keg name.
-            const std::string name = keg_name(entry);
+            const std::string name = provider_name == "homebrew" ? keg_name(entry) : entry;
             auto pkg_path = provider->package_root(cfg, name, version);
             if (!fs::exists(pkg_path)) {
                 SPDLOG_WARN("package {}@{} not in store, skipping", name, version);
@@ -480,7 +514,8 @@ uint32_t materialise_one(const fs::path& den_home, const fs::path& store,
             auto subdirs = subdirs_from(exposed);
 
             // Versioned-family loser: only opt/ link.
-            if (skip_versioned.count(entry) || skip_versioned.count(name)) {
+            if (provider_name == "homebrew" &&
+                (skip_versioned.count(entry) || skip_versioned.count(name))) {
                 total += link_opt_only(pkg_path, dir, name, version);
                 continue;
             }
@@ -522,15 +557,14 @@ uint32_t materialise_one(const fs::path& den_home, const fs::path& store,
     std::set<std::string> manifest_names;
     for (const auto& [pn, pkgs] : per_provider) {
         for (const auto& [name, _] : pkgs) {
-            manifest_names.insert(keg_name(name));
+            manifest_names.insert(pn == "homebrew" ? keg_name(name) : name);
         }
     }
 
     auto linked_dir = dir / ".den" / "linked";
     std::error_code scan_ec;
     if (fs::is_directory(linked_dir, scan_ec)) {
-        for (const auto& entry : fs::directory_iterator(linked_dir, scan_ec)) {
-            auto pkg_name = entry.path().filename().string();
+        for (const auto& pkg_name : linked_package_names(linked_dir)) {
             if (manifest_names.count(pkg_name)) {
                 continue; // still in manifest, nothing to do
             }
@@ -544,7 +578,7 @@ uint32_t materialise_one(const fs::path& den_home, const fs::path& store,
             // registered providers so the logic is provider-agnostic.
             bool unlinked = false;
             for (auto* prov : registry.all()) {
-                if (!prov) {
+                if (!prov || (pkg_name.contains('/') && prov->provider_name() != "go")) {
                     continue;
                 }
                 auto pkg_path = prov->package_root(cfg, pkg_name, *stale_version);
@@ -560,38 +594,29 @@ uint32_t materialise_one(const fs::path& den_home, const fs::path& store,
                 break;
             }
             if (!unlinked) {
-                // Package is no longer on disk; the keg is gone so we can't
-                // call unlink_package (it would enumerate the keg's contents
-                // to know what to remove).  Instead, scan the env's subdirs
-                // for symlinks whose target sits under the Cellar/<pkg_name>/
-                // prefix and remove those — they're now-dangling pointers
-                // into the deleted keg.
-                auto pkg_prefix = (store / pkg_name).string();
-                for (const auto& subdir : {"bin", "opt", "lib", "include", "share"}) {
-                    auto sub = dir / subdir;
-                    std::error_code dir_ec;
-                    if (!fs::is_directory(sub, dir_ec)) {
+                // The provider already deleted its files, so unlink_package
+                // cannot walk them. Drop env symlinks whose target was inside
+                // that package root (Cellar keg or providers/<eco>/<name>/<ver>,
+                // including a nested opt/<module path> link).
+                for (auto* prov : registry.all()) {
+                    if (!prov || (pkg_name.contains('/') && prov->provider_name() != "go")) {
                         continue;
                     }
-                    for (const auto& link_entry : fs::directory_iterator(sub, dir_ec)) {
-                        std::error_code sym_ec;
-                        if (!fs::is_symlink(link_entry, sym_ec)) {
-                            continue;
-                        }
-                        auto target = fs::read_symlink(link_entry, sym_ec);
-                        if (sym_ec) {
-                            continue;
-                        }
-                        if (target.string().starts_with(pkg_prefix)) {
-                            std::error_code rm_link_ec;
-                            fs::remove(link_entry.path(), rm_link_ec);
-                            SPDLOG_INFO("removed dangling symlink {} -> {}",
-                                        link_entry.path().string(), target.string());
-                        }
+                    auto prefix = prov->package_root(cfg, pkg_name, *stale_version).string();
+                    uint32_t removed = 0;
+                    for (const auto* subdir : {"bin", "sbin", "opt", "lib", "include", "share"})
+                        removed += remove_symlinks_with_prefix(dir / subdir, prefix);
+                    if (removed) {
+                        SPDLOG_INFO("removed {} dangling symlink(s) for '{}'", removed, pkg_name);
                     }
                 }
+                if (!pkg_name.contains('/')) {
+                    auto cellar_prefix = (store / pkg_name).string();
+                    for (const auto* subdir : {"bin", "sbin", "opt", "lib", "include", "share"})
+                        remove_symlinks_with_prefix(dir / subdir, cellar_prefix);
+                }
                 std::error_code rm_ec;
-                fs::remove(entry.path(), rm_ec);
+                fs::remove(linked_dir / package_storage_name(pkg_name), rm_ec);
                 SPDLOG_INFO("cleared stale linked-version record for '{}' (store entry gone)",
                             pkg_name);
             }
@@ -639,15 +664,14 @@ RootMigrationReport migrate_root_env_to_prefix(const fs::path& den_home, const f
         Config cfg;
         cfg.den_home = den_home;
         cfg.store = store;
-        std::error_code ec;
-        for (const auto& e : fs::directory_iterator(dir / ".den" / "linked", ec)) {
-            auto name = e.path().filename().string();
+        for (const auto& name : linked_package_names(dir / ".den" / "linked")) {
             auto version = linked_version(dir, name);
             if (!version || !is_valid_package_name(name)) {
                 continue;
             }
             for (auto* prov : registry.all()) {
-                if (prov && prov->provider_name() != "homebrew") {
+                if (prov && prov->provider_name() != "homebrew" &&
+                    (!name.contains('/') || prov->provider_name() == "go")) {
                     auto root = prov->package_root(cfg, name, *version);
                     if (!root.empty()) {
                         roots.push_back(root.lexically_normal());

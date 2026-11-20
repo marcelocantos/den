@@ -627,7 +627,7 @@ _provider_step() {
         skip "${_ps_step}" "${_ps_tool} not on PATH — ${_ps_provider} provider unavailable"
         return
     fi
-    if ! net_ok; then
+    if [ "${_ps_provider}" != "go" ] && ! net_ok; then
         skip "${_ps_step}" "no network — cannot fetch ${_ps_pkg} via ${_ps_provider}"
         return
     fi
@@ -642,8 +642,9 @@ _provider_step() {
         skip "${_ps_step}" "den install --provider ${_ps_provider} ${_ps_pkg} exited ${_rc}"
         return
     fi
-    # Confirm the package is tracked by den list under its provider.
-    if capture_den list 2>&1 | grep -q "${_ps_pkg}"; then
+    if [ "${_ps_provider}" = "go" ] && ! find_installed_bin "${_ps_bin}" >/dev/null; then
+        fail "${_ps_step}" "den tracked ${_ps_pkg} but did not materialise ${_ps_bin}"
+    elif capture_den list 2>&1 | grep -Fq "${_ps_pkg}"; then
         pass "${_ps_step}"
     elif find_installed_bin "${_ps_bin}" >/dev/null; then
         pass "${_ps_step}"
@@ -657,14 +658,21 @@ _provider_step() {
 # the runner. Defaults are tiny, dependency-light, widely available packages.
 PY_PKG="${PY_PKG:-cowsay}"
 NODE_PKG="${NODE_PKG:-is-thirteen}"
-# Bare alias the go provider maps to a module path (it appends @latest itself;
-# an explicit @version or raw module path is currently rejected downstream).
-GO_PKG="${GO_PKG:-staticcheck}"
+# Full module path plus @version (🎯T77). The provider accepts the suffix,
+# stores the path, and links the last component (staticcheck) into env bin/.
+GO_PKG="${GO_PKG:-honnef.co/go/tools/cmd/staticcheck@latest}"
 CARGO_PKG="${CARGO_PKG:-ripgrep}"
 
 step_python_provider() { _provider_step "python_provider" "pip" "pip3" "${PY_PKG}" "cowsay"; }
 step_node_provider()   { _provider_step "node_provider"   "npm" "npm"  "${NODE_PKG}" "is-thirteen"; }
-step_go_provider()     { _provider_step "go_provider"     "go"  "go"   "${GO_PKG}"  "staticcheck"; }
+step_go_provider() {
+    _go_path="${GO_PKG%@*}"
+    _go_bin="${_go_path##*/}"
+    case "${_go_bin}" in
+        v[0-9]*) _go_path="${_go_path%/*}"; _go_bin="${_go_path##*/}" ;;
+    esac
+    _provider_step "go_provider" "go" "go" "${GO_PKG}" "${_go_bin}"
+}
 step_cargo_provider()  { _provider_step "cargo_provider"  "cargo" "cargo" "${CARGO_PKG}" "rg"; }
 
 # ---------------------------------------------------------------------------
