@@ -45,11 +45,6 @@ void mark_pour_incomplete(const fs::path& keg) {
         throw Error("cannot mark unfinished pour at " + marker.string());
 }
 
-void clear_pour_incomplete(const fs::path& keg) {
-    std::error_code ec;
-    fs::remove(keg / kPourIncompleteFilename, ec);
-}
-
 bool is_installed(const fs::path& store, const std::string& name, const std::string& version) {
     auto p = package_path(store, name, version);
     std::error_code ec;
@@ -207,10 +202,8 @@ std::vector<KegInfo> inspect_cellar(const fs::path& store, const fs::path& den_h
 void mark_keg_owned(const fs::path& keg, const std::string& name, const std::string& version,
                     int version_scheme, const SourceBuildReceipt* source) {
     std::error_code ec;
-    if (!fs::is_directory(keg, ec) || ec) {
-        SPDLOG_WARN("not recording keg ownership; directory missing: {}", keg.string());
-        return;
-    }
+    if (!fs::is_directory(keg, ec) || ec)
+        throw Error("cannot record ownership of missing keg: " + keg.string());
 
     nlohmann::json receipt = {
         {"poured_by", "den"},
@@ -254,24 +247,23 @@ void mark_keg_owned(const fs::path& keg, const std::string& name, const std::str
     const auto tmp = keg / (std::string(kDenReceiptFilename) + ".tmp");
     {
         std::ofstream out(tmp, std::ios::trunc);
-        if (!out) {
-            SPDLOG_WARN("failed to write den receipt in {}", keg.string());
-            return;
-        }
+        if (!out)
+            throw Error("failed to open den receipt in " + keg.string());
         out << receipt.dump(2) << '\n';
-        out.flush();
+        out.close();
         if (!out) {
-            SPDLOG_WARN("failed to write den receipt in {}", keg.string());
             fs::remove(tmp, ec);
-            return;
+            throw Error("failed to write den receipt in " + keg.string());
         }
     }
 
     fs::rename(tmp, dest, ec);
     if (ec) {
-        SPDLOG_WARN("failed to install den receipt in {}: {}", keg.string(), ec.message());
-        fs::remove(tmp, ec);
+        std::error_code cleanup;
+        fs::remove(tmp, cleanup);
+        throw Error("failed to install den receipt in " + keg.string() + ": " + ec.message());
     }
+    fs::remove(keg / kPourIncompleteFilename);
 }
 
 namespace {

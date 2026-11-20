@@ -447,7 +447,6 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         const Package* indexed = idx.find(requested);
         record_toolchain(receipt);
         mark_keg_owned(dest, name, version, indexed ? indexed->version_scheme : 0, &receipt);
-        clear_pour_incomplete(dest);
         return dest;
     };
 

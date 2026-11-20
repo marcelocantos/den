@@ -86,9 +86,6 @@ bool pour_is_incomplete(const fs::path& keg);
 /// Create the marker inside `keg` (the directory must already exist).
 void mark_pour_incomplete(const fs::path& keg);
 
-/// Remove the marker. Missing is success.
-void clear_pour_incomplete(const fs::path& keg);
-
 /// What den records about a keg it built from source (docs/source-builds.md,
 /// "Receipt"): the verified inputs, where the recipe came from, the
 /// toolchain, and the opt path the build baked in.

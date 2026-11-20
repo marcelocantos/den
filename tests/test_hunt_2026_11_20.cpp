@@ -381,6 +381,22 @@ TEST_CASE("a receipt-less cellar directory is not treated as an unfinished den p
     CHECK(is_installed(store, "hello", "1.0"));
 }
 
+TEST_CASE("a failed keg receipt leaves the incomplete marker in place") {
+    Tmp tmp("den-hunt-receipt-");
+    auto keg = tmp.path / "hello" / "1.0";
+    fs::create_directories(keg / kDenReceiptFilename);
+    mark_pour_incomplete(keg);
+    CHECK_THROWS(mark_keg_owned(keg, "hello", "1.0"));
+    CHECK_FALSE(is_installed(tmp.path, "hello", "1.0"));
+    CHECK(fs::exists(keg / kPourIncompleteFilename));
+
+    fs::remove(keg / kDenReceiptFilename);
+    REQUIRE_NOTHROW(mark_keg_owned(keg, "hello", "1.0"));
+    CHECK(keg_owned_by_den(keg));
+    CHECK(is_installed(tmp.path, "hello", "1.0"));
+}
+
+#ifdef __APPLE__
 TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
     Tmp tmp("den-hunt-inuse-");
     auto keg_file = tmp.path / "Cellar" / "pkg" / "1.0" / "bin" / "tool";
