@@ -486,6 +486,19 @@ TEST_CASE("stop_service does not signal a pid that is not holding the supervisor
     (void)stopped;
 }
 
+TEST_CASE("stop_service does not signal an unverified child after supervisor exit") {
+    Tmp tmp("den-hunt-stale-child-");
+    pid_t sleeper = reparented_sleep();
+    PidReaper reap{sleeper};
+    Config cfg;
+    cfg.den_home = tmp.path;
+    auto pid = tmp.path / "services" / "stale" / "pid";
+    write_bytes(pid, std::to_string(sleeper) + "\n");
+    CHECK_FALSE(stop_service(cfg, "stale", 0));
+    CHECK(::kill(sleeper, 0) == 0);
+    CHECK(fs::exists(pid));
+}
+
 TEST_CASE("write_daemon_state leaves the previous file when the new write is short") {
     Tmp tmp("den-hunt-state-");
     DaemonState good;
