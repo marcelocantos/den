@@ -45,6 +45,8 @@ end
 # intentionally lossy: we only care about the fields the native parser
 # extracts.
 class OracleFormula
+  DEPENDENCY_PHASES = %w[build runtime optional recommended test].freeze
+
   class << self
     attr_reader :_url, :_sha256
 
@@ -68,7 +70,24 @@ class OracleFormula
     def deny_network_access!(*_); end
     def disable!(**_); end
     def deprecate!(**_); end
-    def depends_on(*_, **_opts); end
+    def dependencies
+      @dependencies ||= DEPENDENCY_PHASES.to_h { |phase| [phase, []] }
+    end
+
+    def depends_on(spec)
+      return if spec.is_a?(Symbol)
+
+      name, tags = spec.is_a?(Hash) ? spec.first : [spec, nil]
+      return if name.is_a?(Symbol)
+      raise "unsupported dependency: #{spec.inspect}" unless name.is_a?(String)
+
+      phases = Array(tags).map(&:to_s) - ["no_linkage"]
+      phases = ["runtime"] if phases.empty?
+      phases.each do |phase|
+        group = dependencies.fetch(phase)
+        group << name unless group.include?(name)
+      end
+    end
     def uses_from_macos(*_, **_opts); end
     def keg_only(*_); end
     def bottle(&_block); end
@@ -192,6 +211,7 @@ def evaluate(name, source_path)
     "sha256" => klass._sha256 || "",
     "build_commands" => instance.build_commands,
     "env_settings" => instance.env_settings,
+    "dependencies" => klass.dependencies,
   }
 end
 
