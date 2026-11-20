@@ -1,0 +1,4511 @@
+{
+  "draw": 400,
+  "formulae": {
+    "adrs": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "aliyunpan": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "alpscore": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "eigen",
+        "hdf5",
+        "open-mpi"
+      ],
+      "test": [
+        "cmake"
+      ]
+    },
+    "amber": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bdw-gc",
+        "crystal",
+        "libyaml",
+        "openssl@4",
+        "pcre2",
+        "sqlite"
+      ],
+      "test": []
+    },
+    "ant-contrib": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ant"
+      ],
+      "test": []
+    },
+    "aom": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libvmaf"
+      ],
+      "test": []
+    },
+    "apkid": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15",
+        "yara"
+      ],
+      "test": []
+    },
+    "apkleaks": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jadx",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "apptainer": {
+      "build": [
+        "go",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libseccomp",
+        "squashfs"
+      ],
+      "test": []
+    },
+    "argparse": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "asak": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "asciinema": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "asdf": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "assimp@5": {
+      "build": [
+        "cmake",
+        "ninja"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "auth0": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "autoenv": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bash"
+      ],
+      "test": []
+    },
+    "avce00": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "aws-keychain": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "aws-vault": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ballerina": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk"
+      ],
+      "test": []
+    },
+    "bandcamp-dl": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "bash-snippets": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "bazarr": {
+      "build": [
+        "node"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ffmpeg",
+        "numpy",
+        "pillow",
+        "python@3.15",
+        "unar"
+      ],
+      "test": []
+    },
+    "bazel": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk@21"
+      ],
+      "test": []
+    },
+    "bazel-diff": {
+      "build": [
+        "protobuf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "bench": {
+      "build": [
+        "cabal-install",
+        "ghc"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gmp"
+      ],
+      "test": []
+    },
+    "berkeley-db@5": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "bigloo": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bdw-gc",
+        "libunistring",
+        "libuv",
+        "openjdk@25",
+        "openssl@4",
+        "pcre2",
+        "sqlite"
+      ],
+      "test": []
+    },
+    "binsider": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "bismark": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bowtie2",
+        "minimap2"
+      ],
+      "test": []
+    },
+    "bitrise": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "go"
+      ]
+    },
+    "blaze": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openblas"
+      ],
+      "test": []
+    },
+    "blis": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libomp"
+      ],
+      "test": []
+    },
+    "bogofilter": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "boom-completion": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "brew-php-switcher": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "php"
+      ]
+    },
+    "buildpulse-test-reporter": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "butane": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "bwidget": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "tcl-tk"
+      ],
+      "test": []
+    },
+    "c2rust": {
+      "build": [
+        "cmake",
+        "pkgconf",
+        "rust",
+        "tinycbor"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "llvm"
+      ],
+      "test": [
+        "cmake"
+      ]
+    },
+    "cahute": {
+      "build": [
+        "cmake",
+        "pkgconf",
+        "python@3.15"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libusb",
+        "sdl2-compat"
+      ],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "cake": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "dotnet"
+      ],
+      "test": []
+    },
+    "capnp": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "cargo-depgraph": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "rustup"
+      ]
+    },
+    "cargo-llvm-lines": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "rustup"
+      ]
+    },
+    "cargo-release": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libgit2"
+      ],
+      "test": [
+        "rustup"
+      ]
+    },
+    "carrot2": {
+      "build": [
+        "gradle",
+        "node@22",
+        "yarn"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk"
+      ],
+      "test": []
+    },
+    "cascadia": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ccache": {
+      "build": [
+        "asciidoctor",
+        "cmake",
+        "cpp-httplib",
+        "doctest",
+        "pkgconf",
+        "span-lite",
+        "tl-expected"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "blake3",
+        "fmt",
+        "hiredis",
+        "openssl@4",
+        "xxhash",
+        "zstd"
+      ],
+      "test": []
+    },
+    "certbot": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "augeas",
+        "certifi",
+        "cryptography",
+        "libyaml",
+        "pydantic",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "chapel": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cmake",
+        "gmp",
+        "hwloc",
+        "jemalloc",
+        "llvm@22",
+        "pkgconf",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "checkdmarc": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "cryptography",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "checkpwn": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "chocolate-doom": {
+      "build": [
+        "autoconf",
+        "automake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "fluid-synth",
+        "libpng",
+        "libsamplerate",
+        "sdl2-compat",
+        "sdl2_mixer",
+        "sdl2_net"
+      ],
+      "test": []
+    },
+    "choose-gui": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "cidr": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "civetweb": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "codevis": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "oniguruma"
+      ],
+      "test": []
+    },
+    "core-lightning": {
+      "build": [
+        "autoconf",
+        "automake",
+        "gettext",
+        "libtool",
+        "lowdown",
+        "pkgconf",
+        "protobuf",
+        "python@3.15",
+        "rust",
+        "uv",
+        "gnu-sed"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bitcoin",
+        "libsodium",
+        "sqlite"
+      ],
+      "test": []
+    },
+    "cpio": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "cpuid": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "croaring": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "crun": {
+      "build": [
+        "go-md2man",
+        "pkgconf",
+        "python@3.15"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "json-c",
+        "libcap",
+        "libseccomp",
+        "systemd"
+      ],
+      "test": []
+    },
+    "cspell": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "node"
+      ],
+      "test": []
+    },
+    "cyan": {
+      "build": [
+        "cmake",
+        "ninja",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ldid-procursus",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "db-vcs": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "dcmtk": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jpeg-turbo",
+        "libpng",
+        "libtiff",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "descope": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "dhall": {
+      "build": [
+        "cabal-install",
+        "ghc"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gmp"
+      ],
+      "test": []
+    },
+    "dhcpdump": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "diff-pdf": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cairo",
+        "glib",
+        "poppler",
+        "wxwidgets",
+        "gettext"
+      ],
+      "test": []
+    },
+    "difftastic": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "dirt": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jack",
+        "liblo",
+        "libsamplerate",
+        "libsndfile"
+      ],
+      "test": []
+    },
+    "distribution": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "docbook": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "docbook2x": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "docbook"
+      ],
+      "test": []
+    },
+    "docker-machine-driver-vultr": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "rancher-machine"
+      ],
+      "test": []
+    },
+    "docx2txt": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "doppler": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "dosbox-staging": {
+      "build": [
+        "asio",
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "sdl2-compat",
+        "sdl2_image",
+        "fluid-synth",
+        "iir1",
+        "libpng",
+        "libslirp",
+        "mt32emu",
+        "opusfile",
+        "speexdsp"
+      ],
+      "test": []
+    },
+    "dosbox-x": {
+      "build": [
+        "autoconf",
+        "automake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "fluid-synth",
+        "freetype",
+        "libpng",
+        "libslirp",
+        "sdl2-compat",
+        "sdl2_net",
+        "gettext",
+        "glib"
+      ],
+      "test": []
+    },
+    "dosfstools": {
+      "build": [
+        "autoconf",
+        "automake",
+        "gettext",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "dumb": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "argtable",
+        "sdl2-compat"
+      ],
+      "test": []
+    },
+    "eigen@3": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ejabberd": {
+      "build": [
+        "autoconf",
+        "automake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "elixir",
+        "erlang",
+        "gd",
+        "libyaml",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "emqx": {
+      "build": [
+        "autoconf",
+        "automake",
+        "cmake",
+        "coreutils",
+        "erlang@26",
+        "freetds",
+        "libtool"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "epsilon": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "popt"
+      ],
+      "test": []
+    },
+    "esphome": {
+      "build": [
+        "cmake",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "cryptography",
+        "libyaml",
+        "pillow",
+        "pydantic",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "etl": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glibmm@2.66"
+      ],
+      "test": []
+    },
+    "exact-image": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libagg"
+      ],
+      "test": []
+    },
+    "fairymax": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "fastd": {
+      "build": [
+        "bison",
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "json-c",
+        "libsodium",
+        "libuecc",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "fdclone": {
+      "build": [
+        "nkf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "fdupes": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "pcre2"
+      ],
+      "test": []
+    },
+    "fennel-ls": {
+      "build": [
+        "pandoc"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "lua"
+      ],
+      "test": []
+    },
+    "findomain": {
+      "build": [
+        "openssl@4",
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "firefly": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "flagd": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "flatbuffers": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "fltk": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jpeg-turbo",
+        "libpng"
+      ],
+      "test": []
+    },
+    "flyline": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "bash"
+      ]
+    },
+    "foot": {
+      "build": [
+        "cmake",
+        "meson",
+        "ninja",
+        "pkgconf",
+        "scdoc",
+        "tllist",
+        "wayland-protocols"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "fcft",
+        "fontconfig",
+        "freetype",
+        "libxkbcommon",
+        "pixman",
+        "utf8proc",
+        "wayland"
+      ],
+      "test": []
+    },
+    "freeling": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "dynet",
+        "icu4c@78"
+      ],
+      "test": []
+    },
+    "fs-uae": {
+      "build": [
+        "gettext",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "sdl2-compat",
+        "glib",
+        "libmpeg2",
+        "libpng",
+        "gettext"
+      ],
+      "test": []
+    },
+    "gallery-dl": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "cryptography",
+        "libyaml",
+        "python@3.15",
+        "yt-dlp"
+      ],
+      "test": []
+    },
+    "game-music-emu": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gcc@10": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gmp",
+        "isl",
+        "libmpc",
+        "mpfr"
+      ],
+      "test": []
+    },
+    "ghq": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ginac": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cln",
+        "readline"
+      ],
+      "test": []
+    },
+    "git-archive-all": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "git-crypt": {
+      "build": [
+        "docbook",
+        "docbook-xsl"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "git-gui": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "tcl-tk"
+      ],
+      "test": []
+    },
+    "git-pages-cli": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "git-secret": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gawk",
+        "gnupg"
+      ],
+      "test": []
+    },
+    "gitbackup": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gitlab-runner": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gitslave": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "glci": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "glow": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gmic": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cimg",
+        "fftw",
+        "imath",
+        "jpeg-turbo",
+        "libpng",
+        "libtiff",
+        "openexr",
+        "libomp"
+      ],
+      "test": []
+    },
+    "gnu-apl": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "llvm@21",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cairo",
+        "glib",
+        "gtk+3",
+        "libpng",
+        "libx11",
+        "libxcb",
+        "pcre2",
+        "sqlite",
+        "at-spi2-core",
+        "gdk-pixbuf",
+        "gettext",
+        "harfbuzz",
+        "pango"
+      ],
+      "test": []
+    },
+    "gnupg": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gnutls",
+        "libassuan",
+        "libgcrypt",
+        "libgpg-error",
+        "libksba",
+        "libusb",
+        "npth",
+        "pinentry",
+        "readline",
+        "gettext"
+      ],
+      "test": []
+    },
+    "go-hass-agent": {
+      "build": [
+        "go",
+        "node"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "goawk": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gobject-introspection": {
+      "build": [
+        "bison",
+        "meson",
+        "ninja"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cairo",
+        "glib",
+        "pkgconf",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "gocryptfs": {
+      "build": [
+        "go",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libfuse",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "gomodifytags": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gotests": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "go"
+      ]
+    },
+    "gotpm": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gperftools": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gpgmepy": {
+      "build": [
+        "autoconf",
+        "automake",
+        "python-setuptools",
+        "python@3.15",
+        "swig"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gpgme",
+        "libgpg-error"
+      ],
+      "test": [
+        "python@3.15"
+      ]
+    },
+    "gpp": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "gprof2dot": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "graphviz",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "gradle-completion": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "grafanactl": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "granted": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "grpc": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "abseil",
+        "c-ares",
+        "openssl@4",
+        "protobuf",
+        "re2"
+      ],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "gssh": {
+      "build": [
+        "gradle@8"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk@21"
+      ],
+      "test": []
+    },
+    "gtk-gnutella": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "at-spi2-core",
+        "dbus",
+        "gdk-pixbuf",
+        "glib",
+        "gtk+",
+        "pango",
+        "gettext",
+        "harfbuzz",
+        "pcre2"
+      ],
+      "test": []
+    },
+    "gucharmap": {
+      "build": [
+        "desktop-file-utils",
+        "gobject-introspection",
+        "gtk-doc",
+        "itstool",
+        "meson",
+        "ninja",
+        "pkgconf",
+        "vala"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "at-spi2-core",
+        "cairo",
+        "glib",
+        "gtk+3",
+        "pango",
+        "pcre2",
+        "gettext"
+      ],
+      "test": []
+    },
+    "gzip": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "haproxy": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4",
+        "pcre2"
+      ],
+      "test": []
+    },
+    "httpflow": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "pcre"
+      ],
+      "test": []
+    },
+    "hub-tool": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ical-buddy": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "imap-backup": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ruby"
+      ],
+      "test": []
+    },
+    "imessage-ruby": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ruby"
+      ],
+      "test": []
+    },
+    "influxdb-cli": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "influxdb@2"
+      ]
+    },
+    "ios-webkit-debug-proxy": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libimobiledevice",
+        "libplist",
+        "libusbmuxd",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "ipv6toolkit": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ircd-hybrid": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jansson",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "java-service-wrapper": {
+      "build": [
+        "ant",
+        "openjdk"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "openjdk"
+      ]
+    },
+    "jmeter": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk@21"
+      ],
+      "test": []
+    },
+    "joern": {
+      "build": [
+        "sbt"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "astgen",
+        "coreutils",
+        "openjdk@25",
+        "php"
+      ],
+      "test": []
+    },
+    "jpeg": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "jpeg-turbo": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "jq": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "oniguruma"
+      ],
+      "test": []
+    },
+    "json-glib": {
+      "build": [
+        "docutils",
+        "gettext",
+        "gobject-introspection",
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glib",
+        "gettext"
+      ],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "jsonpp": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "juju": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "juman": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "k8sgpt": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "knock": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "kondo": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "kubeseal": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "kubie": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "kubernetes-cli"
+      ]
+    },
+    "kustomize": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "landrun": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "languagetool": {
+      "build": [
+        "maven"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk@17"
+      ],
+      "test": []
+    },
+    "lastpass-cli": {
+      "build": [
+        "asciidoc",
+        "cmake",
+        "docbook-xsl",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "curl",
+        "openssl@4",
+        "pinentry"
+      ],
+      "test": []
+    },
+    "lazycontainer": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lcdf-typetools": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ldc": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "llvm"
+      ],
+      "test": [
+        "lld"
+      ]
+    },
+    "lefthook": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lgogdownloader": {
+      "build": [
+        "cmake",
+        "help2man",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "htmlcxx",
+        "jsoncpp",
+        "rhash",
+        "tidy-html5",
+        "tinyxml2"
+      ],
+      "test": []
+    },
+    "libaacs": {
+      "build": [
+        "bison"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libgcrypt",
+        "libgpg-error"
+      ],
+      "test": []
+    },
+    "libaio": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libbpf": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "elfutils",
+        "zlib-ng-compat"
+      ],
+      "test": []
+    },
+    "libcec": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libcouchbase": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libev",
+        "libevent",
+        "libuv",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "libde265": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libdeflate": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libetpan": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "libextractor": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libtool"
+      ],
+      "test": []
+    },
+    "libfido2": {
+      "build": [
+        "cmake",
+        "mandoc",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libcbor",
+        "openssl@4"
+      ],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "libgedit-amtk": {
+      "build": [
+        "gobject-introspection",
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glib",
+        "gtk+3",
+        "at-spi2-core",
+        "cairo",
+        "gdk-pixbuf",
+        "gettext",
+        "harfbuzz",
+        "pango"
+      ],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "libiconv": {
+      "build": [
+        "autoconf",
+        "automake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libnpupnp": {
+      "build": [
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libmicrohttpd"
+      ],
+      "test": []
+    },
+    "libofx": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "open-sp"
+      ],
+      "test": []
+    },
+    "libpointing": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libpoker-eval": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "libresample": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "libsepol": {
+      "build": [
+        "coreutils"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "rpm2cpio"
+      ]
+    },
+    "libsolv": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "rpm",
+        "xz",
+        "zstd"
+      ],
+      "test": []
+    },
+    "libsvg": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jpeg-turbo",
+        "libpng"
+      ],
+      "test": []
+    },
+    "libwpe": {
+      "build": [
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libxkbcommon",
+        "mesa"
+      ],
+      "test": []
+    },
+    "libxdamage": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libx11",
+        "libxfixes",
+        "xorgproto"
+      ],
+      "test": []
+    },
+    "libxmlsec1": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gnutls",
+        "libxml2",
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "libxsd-frontend": {
+      "build": [
+        "build2"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libcutl",
+        "xerces-c"
+      ],
+      "test": []
+    },
+    "libxvmc": {
+      "build": [
+        "pkgconf",
+        "util-macros",
+        "xorgproto"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libx11",
+        "libxext",
+        "libxv"
+      ],
+      "test": []
+    },
+    "licensed": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libgit2",
+        "ruby"
+      ],
+      "test": []
+    },
+    "lifelines": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lighthouse": {
+      "build": [
+        "cmake",
+        "protobuf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "linecast": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "litra": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lla": {
+      "build": [
+        "protobuf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "llm": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "libyaml",
+        "pydantic",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "log4c": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "log4shib": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "logstalgia": {
+      "build": [
+        "autoconf",
+        "automake",
+        "glm",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "freetype",
+        "glew",
+        "libpng",
+        "pcre2",
+        "sdl2-compat",
+        "sdl2_image"
+      ],
+      "test": []
+    },
+    "ls-hpack": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lsd": {
+      "build": [
+        "pandoc",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lsusb-laniksj": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "lxi-tools": {
+      "build": [
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "cairo",
+        "desktop-file-utils",
+        "gdk-pixbuf",
+        "glib",
+        "gtk4",
+        "gtksourceview5",
+        "hicolor-icon-theme",
+        "json-glib",
+        "libadwaita",
+        "liblxi",
+        "lua",
+        "readline",
+        "gettext"
+      ],
+      "test": []
+    },
+    "lz4": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "m4rie": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libpng",
+        "m4ri"
+      ],
+      "test": []
+    },
+    "magika": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "onnxruntime"
+      ],
+      "test": []
+    },
+    "mailcatcher": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libyaml",
+        "openssl@4",
+        "ruby"
+      ],
+      "test": []
+    },
+    "mailutils": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gdbm",
+        "gnutls",
+        "gsasl",
+        "libtool",
+        "libunistring",
+        "readline",
+        "gettext"
+      ],
+      "test": []
+    },
+    "mbelib": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "md4c": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "md5deep": {
+      "build": [
+        "autoconf",
+        "automake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "mdt": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gum"
+      ],
+      "test": []
+    },
+    "mihomo": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "millet": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "mimirtool": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "minica": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "minikube": {
+      "build": [
+        "go",
+        "go-bindata"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "kubernetes-cli"
+      ],
+      "test": []
+    },
+    "mlpack": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "armadillo",
+        "cereal",
+        "ensmallen"
+      ],
+      "test": []
+    },
+    "mockolo": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "models": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "morpheus": {
+      "build": [
+        "cmake",
+        "doxygen",
+        "ninja"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "ffmpeg",
+        "graphviz",
+        "libtiff",
+        "qt@5",
+        "libomp"
+      ],
+      "test": []
+    },
+    "mpc": {
+      "build": [
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libmpdclient"
+      ],
+      "test": []
+    },
+    "mpssh": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "mspdebug": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "hidapi",
+        "libusb-compat"
+      ],
+      "test": []
+    },
+    "mujs": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "multitime": {
+      "build": [
+        "autoconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "muvm": {
+      "build": [
+        "llvm",
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libkrun",
+        "passt",
+        "systemd"
+      ],
+      "test": []
+    },
+    "naabu": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "naga": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "nanomsg": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "naturaldocs": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "mono"
+      ],
+      "test": []
+    },
+    "nb": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bat",
+        "nmap",
+        "pandoc",
+        "ripgrep",
+        "tig",
+        "w3m"
+      ],
+      "test": []
+    },
+    "nebula": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "neosync": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "nesc": {
+      "build": [
+        "autoconf",
+        "automake",
+        "openjdk"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "emacs"
+      ],
+      "test": []
+    },
+    "netwatch": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "networkit": {
+      "build": [
+        "cmake",
+        "cython",
+        "ninja",
+        "python-setuptools",
+        "tlx"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libnetworkit",
+        "numpy",
+        "python@3.15",
+        "scipy",
+        "libomp"
+      ],
+      "test": []
+    },
+    "newman": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "node"
+      ],
+      "test": []
+    },
+    "nogon": {
+      "build": [
+        "go",
+        "node"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "notify": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ntp": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@3"
+      ],
+      "test": []
+    },
+    "nullclaw": {
+      "build": [
+        "zig@0.16"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "numdiff": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gmp"
+      ],
+      "test": []
+    },
+    "nuttcp": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "nyan": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "nyancat": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "objc-codegenutils": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ocp": {
+      "build": [
+        "pkgconf",
+        "xa"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ancient",
+        "cjson",
+        "flac",
+        "freetype",
+        "game-music-emu",
+        "jpeg-turbo",
+        "libdiscid",
+        "libogg",
+        "libpng",
+        "libvorbis",
+        "mad",
+        "sdl3"
+      ],
+      "test": []
+    },
+    "ocrad": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libpng"
+      ],
+      "test": []
+    },
+    "oksh": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "onnxruntime": {
+      "build": [
+        "boost",
+        "cmake",
+        "eigen",
+        "flatbuffers",
+        "howard-hinnant-date",
+        "nlohmann-json",
+        "python@3.15",
+        "safeint"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "abseil",
+        "onnx",
+        "protobuf",
+        "re2"
+      ],
+      "test": []
+    },
+    "open-code-review": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "open62541": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "openfasttrace": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk"
+      ],
+      "test": []
+    },
+    "openfortivpn": {
+      "build": [
+        "autoconf",
+        "automake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "openkermit": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "openssl@3": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ca-certificates"
+      ],
+      "test": []
+    },
+    "ophcrack": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "osmium-tool": {
+      "build": [
+        "cmake",
+        "libosmium",
+        "nlohmann-json",
+        "pandoc",
+        "protozero"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "lz4"
+      ],
+      "test": []
+    },
+    "otel-cli": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "paml": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "pass": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gnupg",
+        "qrencode",
+        "tree",
+        "gnu-getopt"
+      ],
+      "test": []
+    },
+    "pbc": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gmp"
+      ],
+      "test": []
+    },
+    "pcre2": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "percol": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "php@8.3": {
+      "build": [
+        "httpd",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "apr",
+        "apr-util",
+        "argon2",
+        "aspell",
+        "autoconf",
+        "curl",
+        "freetds",
+        "gd",
+        "gmp",
+        "icu4c@79",
+        "krb5",
+        "libpq",
+        "libsodium",
+        "libzip",
+        "oniguruma",
+        "openldap",
+        "openssl@4",
+        "pcre2",
+        "sqlite",
+        "tidy-html5",
+        "unixodbc",
+        "gettext"
+      ],
+      "test": [
+        "httpd"
+      ]
+    },
+    "pi-coding-agent": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "node"
+      ],
+      "test": []
+    },
+    "pigz": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "pipenv": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "plzip": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "lzlib",
+        "gcc"
+      ],
+      "test": []
+    },
+    "pmix": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "hwloc",
+        "libevent"
+      ],
+      "test": []
+    },
+    "pmtiles": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "pngcrush": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libpng"
+      ],
+      "test": []
+    },
+    "pngnq": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libpng"
+      ],
+      "test": []
+    },
+    "poco": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4",
+        "pcre2",
+        "utf8proc"
+      ],
+      "test": []
+    },
+    "pod2man": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "poetry": {
+      "build": [
+        "cmake",
+        "ninja",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "cffi",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "portable-libffi": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "postgresql-hll": {
+      "build": [
+        "postgresql@18",
+        "postgresql@19"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "postgresql@18",
+        "postgresql@19"
+      ]
+    },
+    "posting": {
+      "build": [
+        "cmake",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "brotli",
+        "certifi",
+        "libyaml",
+        "pydantic",
+        "python@3.15",
+        "tree-sitter"
+      ],
+      "test": []
+    },
+    "powerman-dockerize": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "proto": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "protobuf-c": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "abseil",
+        "protobuf"
+      ],
+      "test": []
+    },
+    "proxygen": {
+      "build": [
+        "boost",
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "c-ares",
+        "fizz",
+        "fmt",
+        "folly",
+        "gflags",
+        "glog",
+        "mvfst",
+        "openssl@4",
+        "wangle",
+        "zstd"
+      ],
+      "test": []
+    },
+    "pth": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "pulseaudio": {
+      "build": [
+        "gettext",
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glib",
+        "libsndfile",
+        "libsoxr",
+        "libtool",
+        "openssl@4",
+        "orc",
+        "speexdsp",
+        "gettext"
+      ],
+      "test": []
+    },
+    "purr": {
+      "build": [
+        "gnu-sed"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "fzf"
+      ],
+      "test": []
+    },
+    "pympress": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gobject-introspection",
+        "gstreamer",
+        "gtk+3",
+        "libyaml",
+        "poppler",
+        "pygobject3",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "pyright": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "node"
+      ],
+      "test": []
+    },
+    "python-argcomplete": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.14"
+      ],
+      "test": []
+    },
+    "python@3.10": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gdbm",
+        "mpdecimal",
+        "openssl@3",
+        "readline",
+        "sqlite",
+        "xz"
+      ],
+      "test": []
+    },
+    "qjackctl": {
+      "build": [
+        "cmake",
+        "pkgconf",
+        "qttools"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jack",
+        "qtbase",
+        "qtsvg"
+      ],
+      "test": []
+    },
+    "qtlottie": {
+      "build": [
+        "cmake",
+        "ninja"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "qtbase",
+        "qtdeclarative",
+        "qtquicktimeline"
+      ],
+      "test": [
+        "cmake",
+        "pkgconf"
+      ]
+    },
+    "rails-mcp-server": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4",
+        "ruby"
+      ],
+      "test": []
+    },
+    "rancid": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "rasqal": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "raptor"
+      ],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "rathole": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "raylib": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "redpen": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk@11"
+      ],
+      "test": []
+    },
+    "regal": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "reop": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libsodium"
+      ],
+      "test": []
+    },
+    "resvg": {
+      "build": [
+        "cargo-c",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "pkgconf"
+      ]
+    },
+    "rke": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "robot-framework-robocop": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "rogcat": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "rpl": {
+      "build": [
+        "help2man",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glib",
+        "pcre2",
+        "uchardet",
+        "gettext"
+      ],
+      "test": []
+    },
+    "runitor": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "rustic": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "rustledger": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ryelang": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "sabiql": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "samply": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "sane-backends": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jpeg-turbo",
+        "libpng",
+        "libtiff",
+        "libusb",
+        "net-snmp"
+      ],
+      "test": []
+    },
+    "sc-im": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libxls",
+        "libxlsxwriter",
+        "libxml2",
+        "libzip",
+        "lua",
+        "ncurses"
+      ],
+      "test": []
+    },
+    "scalariform": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk"
+      ],
+      "test": []
+    },
+    "schema-evolution-manager": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "scons": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "scrub": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "sdl3": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "semtag": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "bash"
+      ],
+      "test": []
+    },
+    "sendme": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "serd": {
+      "build": [
+        "meson",
+        "ninja"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "serve": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "serveit": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ruby"
+      ],
+      "test": []
+    },
+    "shivavg": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "shub": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "libyaml",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "simple-amqp-client": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "boost",
+        "rabbitmq-c"
+      ],
+      "test": []
+    },
+    "since": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "sleepwatcher": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "slint-cpp": {
+      "build": [
+        "cmake",
+        "corrosion",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "snitch": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "so": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "solhint": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "node"
+      ],
+      "test": []
+    },
+    "spaceinvaders-go": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "spot": {
+      "build": [
+        "python@3.15"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "sqlsmith": {
+      "build": [
+        "autoconf",
+        "autoconf-archive",
+        "automake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libpq",
+        "libpqxx"
+      ],
+      "test": []
+    },
+    "squealer": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "src": {
+      "build": [
+        "asciidoctor"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "rcs"
+      ],
+      "test": []
+    },
+    "sshguard": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "stanford-ner": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk"
+      ],
+      "test": []
+    },
+    "streamvbyte": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "strip-nondeterminism": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "summarize": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ffmpeg",
+        "node",
+        "tesseract",
+        "yt-dlp"
+      ],
+      "test": []
+    },
+    "tailscale": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "takt": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "readline"
+      ],
+      "test": []
+    },
+    "tarsnap-gui": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "qt@5",
+        "tarsnap"
+      ],
+      "test": []
+    },
+    "teku": {
+      "build": [
+        "gradle"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk@25"
+      ],
+      "test": []
+    },
+    "tele": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "terraform-graph-beautifier": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "terragrunt-atlantis-config": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "testscript": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "tfenv": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "grep"
+      ],
+      "test": []
+    },
+    "tfmcp": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "opentofu"
+      ]
+    },
+    "tractorgen": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "transifex-cli": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "tree": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "tree-sitter": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "tree-sitter-cli": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "node"
+      ]
+    },
+    "trim-galore": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "trufflehog": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "ttl": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "tuicr": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libgit2"
+      ],
+      "test": []
+    },
+    "txt2man": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "gawk"
+      ],
+      "test": []
+    },
+    "umlet": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openjdk"
+      ],
+      "test": []
+    },
+    "unoserver": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "unpaper": {
+      "build": [
+        "meson",
+        "ninja",
+        "pkgconf",
+        "sphinx-doc"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "ffmpeg"
+      ],
+      "test": []
+    },
+    "urx": {
+      "build": [
+        "pkgconf",
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "uwsgi": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "jansson",
+        "openssl@4",
+        "pcre2",
+        "python@3.15",
+        "sqlite"
+      ],
+      "test": []
+    },
+    "vala": {
+      "build": [
+        "gobject-introspection"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glib",
+        "graphviz",
+        "pkgconf",
+        "gettext"
+      ],
+      "test": []
+    },
+    "vc": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "vcdimager": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libcdio",
+        "popt"
+      ],
+      "test": []
+    },
+    "vcluster": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "helm",
+        "kubernetes-cli"
+      ],
+      "test": []
+    },
+    "vimpc": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libmpdclient",
+        "pcre",
+        "taglib"
+      ],
+      "test": []
+    },
+    "visp": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "eigen",
+        "gsl",
+        "jpeg-turbo",
+        "libdc1394",
+        "libpng",
+        "lz4",
+        "openblas",
+        "opencv",
+        "pcl",
+        "vtk",
+        "zbar",
+        "boost",
+        "flann",
+        "glew",
+        "libomp",
+        "libpcap",
+        "qhull",
+        "qtbase"
+      ],
+      "test": [
+        "cmake",
+        "pkgconf"
+      ]
+    },
+    "vmdktool": {
+      "build": [
+        "groff"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "volcano-cli": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "vpn-slice": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "vscli": {
+      "build": [
+        "rust"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "vtclock": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "wait4x": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "watch-sim": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "wazero": {
+      "build": [
+        "go"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "wabt"
+      ]
+    },
+    "weaviate-cli": {
+      "build": [
+        "cmake",
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "cryptography",
+        "numpy",
+        "pillow",
+        "pydantic",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "wget": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libidn2",
+        "libpsl",
+        "openssl@4",
+        "gettext",
+        "libunistring"
+      ],
+      "test": []
+    },
+    "wolfmqtt": {
+      "build": [
+        "autoconf",
+        "automake",
+        "libtool"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "wolfssl"
+      ],
+      "test": []
+    },
+    "wpebackend-fdo": {
+      "build": [
+        "meson",
+        "ninja",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "glib",
+        "libepoxy",
+        "libwpe",
+        "mesa",
+        "wayland"
+      ],
+      "test": []
+    },
+    "xcode-kotlin": {
+      "build": [
+        "gradle"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "xcv": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "xml2rfc": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "certifi",
+        "libyaml",
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "xmlrpc-c": {
+      "build": [
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "openssl@4"
+      ],
+      "test": []
+    },
+    "xonsh": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "xz": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": []
+    },
+    "yalantinglibs": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "asio",
+        "async_simple",
+        "frozen",
+        "iguana"
+      ],
+      "test": []
+    },
+    "yapf": {
+      "build": [],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "python@3.15"
+      ],
+      "test": []
+    },
+    "yder": {
+      "build": [
+        "cmake",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "orcania"
+      ],
+      "test": []
+    },
+    "zfp": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [],
+      "test": [
+        "cmake"
+      ]
+    },
+    "zsdx": {
+      "build": [
+        "cmake"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "solarus"
+      ],
+      "test": []
+    },
+    "zvbi": {
+      "build": [
+        "autoconf",
+        "automake",
+        "gettext",
+        "libtool",
+        "pkgconf"
+      ],
+      "optional": [],
+      "recommended": [],
+      "runtime": [
+        "libpng",
+        "gettext"
+      ],
+      "test": []
+    }
+  },
+  "population": 8734,
+  "seed": 20261120,
+  "source": "https://formulae.brew.sh/api/formula.json",
+  "tap_git_head": "1985de828309fb51c176f1faf5aaf83e72eadae8"
+}

@@ -47,6 +47,13 @@ struct ParsedFormula {
     std::string source_sha256;
     std::vector<std::string> env_settings;   // "KEY=value" strings
     std::vector<std::string> build_commands; // shell commands to run
+    // depends_on groups. Empty until the parser recognises a declaration.
+    // Compared with Homebrew's published JSON by the dependency oracle.
+    std::vector<std::string> build_deps;
+    std::vector<std::string> runtime_deps;
+    std::vector<std::string> optional_deps;
+    std::vector<std::string> recommended_deps;
+    std::vector<std::string> test_deps;
 };
 
 ParsedFormula parse_formula(const std::string& brew_cat_output, const std::string& prefix,
