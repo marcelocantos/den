@@ -181,20 +181,26 @@ fs::path config_path(const fs::path& den_home) {
 
 nlohmann::json load_json(const fs::path& den_home) {
     fs::path p = config_path(den_home);
-    if (!fs::exists(p)) {
+    std::error_code ec;
+    if (!fs::exists(p, ec)) {
+        if (ec)
+            throw SettingsFileError("cannot access " + p.string() + ": " + ec.message());
         SPDLOG_DEBUG("config.json not found at {}, using defaults", p.string());
         return nlohmann::json::object();
     }
     std::ifstream f(p);
-    if (!f) {
-        SPDLOG_WARN("cannot open config.json at {}", p.string());
-        return nlohmann::json::object();
-    }
+    if (!f)
+        throw SettingsFileError("cannot open " + p.string());
     try {
-        return nlohmann::json::parse(f);
+        auto j = nlohmann::json::parse(f);
+        if (!j.is_object())
+            throw SettingsFileError(p.string() + " is not a JSON object; fix or remove it");
+        return j;
+    } catch (const SettingsFileError&) {
+        throw;
     } catch (const nlohmann::json::parse_error& e) {
-        SPDLOG_WARN("failed to parse config.json: {}", e.what());
-        return nlohmann::json::object();
+        throw SettingsFileError(p.string() + " is not valid JSON (" + e.what() +
+                                "); fix or remove it");
     }
 }
 
@@ -295,13 +301,12 @@ std::vector<std::string> split_key(const std::string& key) {
 
 Settings read_settings(const fs::path& den_home) {
     nlohmann::json j = load_json(den_home);
-    Settings s;
     try {
-        s = j.get<Settings>();
+        return j.get<Settings>();
     } catch (const nlohmann::json::exception& e) {
-        SPDLOG_WARN("error deserialising settings, using defaults: {}", e.what());
+        throw SettingsFileError(config_path(den_home).string() + " is not valid settings (" +
+                                e.what() + "); fix or remove it");
     }
-    return s;
 }
 
 void write_settings(const fs::path& den_home, const Settings& s) {
