@@ -653,6 +653,12 @@ TEST_SUITE("post_install steps") {
                               "' s_client -connect github.com:443 -servername github.com "
                               "-verify_return_error",
                           &rc);
+            if (rc != 0 && (out.find("BIO_connect") != std::string::npos ||
+                            out.find("BIO_lookup") != std::string::npos ||
+                            out.find("connect:errno=") != std::string::npos)) {
+                MESSAGE("skipping public TLS handshake: github.com unavailable:\n" << out);
+                return;
+            }
             INFO(out);
             CHECK(out.find("Verify return code: 0 (ok)") != std::string::npos);
         }

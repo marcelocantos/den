@@ -345,6 +345,11 @@ TEST_SUITE("cli::integration") {
         // unavailable the command may print "Unable to determine the latest
         // version." — that is still a valid, non-crashing result.
         const auto out = run_den_fresh("self-update --check");
+        CHECK(out.find("Downloading") == std::string::npos);
+        if (out.find("network error fetching") != std::string::npos) {
+            MESSAGE("skipping version check: GitHub Releases API unavailable:\n" << out);
+            return;
+        }
 
         // Must contain "den" on the one-line output.
         CHECK(out.find("den") != std::string::npos);
@@ -357,9 +362,6 @@ TEST_SUITE("cli::integration") {
         const bool update_avail = out.find("is available") != std::string::npos;
         const bool no_network = out.find("Unable to determine") != std::string::npos;
         CHECK((up_to_date || update_avail || no_network));
-
-        // Must NOT have started a download.
-        CHECK(out.find("Downloading") == std::string::npos);
     }
 
     TEST_CASE("self-update --dry-run is accepted as an alias for --check") {
@@ -368,6 +370,8 @@ TEST_SUITE("cli::integration") {
         const auto out = run_den_fresh("self-update --dry-run");
         CHECK(out.find("unknown option") == std::string::npos);
         CHECK(out.find("Downloading") == std::string::npos);
+        if (out.find("network error fetching") != std::string::npos)
+            MESSAGE("GitHub Releases API unavailable; checked option parsing without a release");
     }
 
     TEST_CASE("self-update --version rejects a malformed version before any network access") {
@@ -381,11 +385,15 @@ TEST_SUITE("cli::integration") {
         // Contacts the GitHub Releases API for v0.14.0 (a published GA). With
         // no network the command fails with "could not fetch release".
         const auto out = run_den_fresh("self-update --check --version 0.14.0");
+        CHECK(out.find("Downloading") == std::string::npos);
+        if (out.find("network error fetching") != std::string::npos) {
+            MESSAGE("skipping tagged version check: GitHub Releases API unavailable:\n" << out);
+            return;
+        }
         const bool found = out.find("den v0.14.0 is available") != std::string::npos;
         const bool no_network = out.find("could not fetch release") != std::string::npos ||
                                 out.find("has no den binary") != std::string::npos;
         CHECK((found || no_network));
-        CHECK(out.find("Downloading") == std::string::npos);
     }
 
     // -----------------------------------------------------------------------

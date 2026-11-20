@@ -122,9 +122,9 @@ TEST_SUITE("source_build_smoke") {
             auto recipe = extract_build_recipe(idx, "tree");
             // If we get here, the source_url must be non-empty.
             CHECK(!recipe.source_url.empty());
-        } catch (const std::exception&) {
-            // brew not installed or network unavailable — acceptable in unit
-            // context.  The CI workflow exercises the full path.
+        } catch (const std::exception& e) {
+            MESSAGE("skipping tree recipe check: formula source unavailable from GitHub and "
+                    "brew fallback failed: " << std::string(e.what()));
         }
     }
 

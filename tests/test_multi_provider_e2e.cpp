@@ -107,6 +107,19 @@ static bool have_tool(const char* tool) {
     return std::system(cmd.c_str()) == 0;
 }
 
+static bool go_module_network_unavailable(int status, const std::string& output) {
+    if (status == 0)
+        return false;
+    for (const char* error : {"module lookup disabled by GOPROXY=off", "proxyconnect tcp:",
+                              "dial tcp", "TLS handshake timeout", "i/o timeout"}) {
+        if (output.find(error) != std::string::npos) {
+            MESSAGE("skipping: Go module download unavailable:\n" << output);
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool has_digit(const std::string& s) {
     for (char c : s) {
         if (std::isdigit(static_cast<unsigned char>(c))) {
@@ -217,9 +230,9 @@ TEST_SUITE("multi_provider::homebrew") {
 
     TEST_CASE("info accepts a plain package name with no provider prefix") {
         TempDir tmp;
-        auto [update_rc, _u] = run_den("update", tmp.path);
+        auto [update_rc, update_out] = run_den("update", tmp.path);
         if (update_rc != 0) {
-            MESSAGE("skipping: `den update` failed (no network?)");
+            MESSAGE("skipping: `den update` failed:\n" << update_out);
             return;
         }
         // `den info jq` must work without the user typing "homebrew:jq".
@@ -325,6 +338,8 @@ TEST_SUITE("multi_provider::go") {
         TempDir tmp;
         const char* spec = "mvdan.cc/gofumpt@v0.7.0";
         auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
+        if (go_module_network_unavailable(rc, out))
+            return;
         REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
         CHECK(out.find("invalid package name") == std::string::npos);
         const auto bin = tmp.path / "envs" / "ROOT" / "bin" / "gofumpt";
@@ -344,6 +359,8 @@ TEST_SUITE("multi_provider::go") {
         TempDir tmp;
         const char* spec = "github.com/rakyll/hey";
         auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
+        if (go_module_network_unavailable(rc, out))
+            return;
         REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
         CHECK(out.find("invalid package name") == std::string::npos);
         const auto bin = tmp.path / "envs" / "ROOT" / "bin" / "hey";
