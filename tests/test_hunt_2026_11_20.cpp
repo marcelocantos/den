@@ -234,3 +234,43 @@ TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") 
     CHECK(after.find("\"refused\"") != std::string::npos);
     CHECK(after.find("\"accepted\"") == std::string::npos);
 }
+TEST_CASE("write_daemon_state leaves the previous file when the new write is short") {
+    Tmp tmp("den-hunt-state-");
+    DaemonState good;
+    good.errors.push_back(std::string(4000, 'G'));
+    write_daemon_state(tmp.path, good);
+    auto before = fs::file_size(tmp.path / "daemon_state.json");
+    pid_t child = ::fork();
+    REQUIRE(child >= 0);
+    if (child == 0) {
+        ::signal(SIGXFSZ, SIG_IGN);
+        struct rlimit lim {
+            512, 512
+        };
+        if (::setrlimit(RLIMIT_FSIZE, &lim) != 0)
+            ::_exit(2);
+        DaemonState bad;
+        for (int i = 0; i < 40; ++i)
+            bad.errors.push_back(std::string(200, 'E'));
+        try {
+            write_daemon_state(tmp.path, bad);
+        } catch (...) {
+            ::_exit(3);
+        }
+        auto after = fs::file_size(tmp.path / "daemon_state.json");
+        ::_exit(after >= before ? 0 : 11);
+    }
+    int status = 0;
+    REQUIRE(::waitpid(child, &status, 0) == child);
+    REQUIRE(WIFEXITED(status));
+    CHECK(WEXITSTATUS(status) == 0);
+    auto reread = read_daemon_state(tmp.path);
+    REQUIRE(reread.errors.size() == 1);
+    CHECK(reread.errors[0] == std::string(4000, 'G'));
+}
+TEST_CASE("read_daemon_state records an unparseable state file") {
+    Tmp tmp("den-hunt-state-bad-");
+    write_bytes(tmp.path / "daemon_state.json", "{ \"errors\": ");
+    auto state = read_daemon_state(tmp.path);
+    CHECK_FALSE(state.errors.empty());
+}

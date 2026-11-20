@@ -26,7 +26,9 @@
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
+#include <cerrno>
 #include <csignal>
+#include <cstring>
 #include <cstdlib>
 #include <ctime>
 #include <fcntl.h>
@@ -315,6 +317,10 @@ DaemonState read_daemon_state(const fs::path& den_home) {
         }
     } catch (const std::exception& e) {
         SPDLOG_WARN("daemon: failed to read state from {}: {}", path.string(), e.what());
+        // A file that does not parse must not look like a fresh daemon: the
+        // previous errors and deferred upgrades would vanish from every reader.
+        state = DaemonState{};
+        state.errors.push_back(std::string("cannot read daemon state: ") + e.what());
     }
     return state;
 }
@@ -398,17 +404,67 @@ void write_daemon_state(const fs::path& den_home, const DaemonState& state) {
     }
     j["disabled_blocked"] = blocked;
 
-    // Atomic write: write to .tmp then rename.
-    fs::path tmp = state_path(den_home).string() + ".tmp";
+    // Replace the state file only after a complete, durable write. A short
+    // write (RLIMIT_FSIZE, a full disk) must leave the previous file in place.
+    const std::string body = j.dump(2) + '\n';
+    const fs::path final_path = state_path(den_home);
+    const fs::path tmp = final_path.string() + ".tmp";
+    constexpr mode_t kDaemonStateFileMode = 0644;
+
     try {
         fs::create_directories(den_home);
-        {
-            std::ofstream f(tmp);
-            if (!f)
-                throw UserError("daemon: cannot open " + tmp.string() + " for writing");
-            f << j.dump(2) << '\n';
+    } catch (const std::exception& e) {
+        SPDLOG_ERROR("daemon: failed to write state: {}", e.what());
+        return;
+    }
+
+    const int fd =
+        ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, kDaemonStateFileMode);
+    if (fd < 0) {
+        SPDLOG_ERROR("daemon: cannot open {}: {}", tmp.string(), std::strerror(errno));
+        return;
+    }
+    auto abandon = [&](const char* what) {
+        const int saved = errno;
+        ::close(fd);
+        std::error_code ec;
+        fs::remove(tmp, ec);
+        SPDLOG_ERROR("daemon: {} {}: {}", what, tmp.string(), std::strerror(saved));
+    };
+
+    const char* data = body.data();
+    size_t left = body.size();
+    while (left > 0) {
+        const ssize_t n = ::write(fd, data, left);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            abandon("write failed for");
+            return;
         }
-        fs::rename(tmp, state_path(den_home));
+        if (n == 0) {
+            errno = EIO;
+            abandon("short write for");
+            return;
+        }
+        data += n;
+        left -= static_cast<size_t>(n);
+    }
+    while (::fsync(fd) != 0) {
+        if (errno == EINTR)
+            continue;
+        abandon("fsync failed for");
+        return;
+    }
+    if (::close(fd) != 0) {
+        const int saved = errno;
+        std::error_code ec;
+        fs::remove(tmp, ec);
+        SPDLOG_ERROR("daemon: write failed for {}: {}", tmp.string(), std::strerror(saved));
+        return;
+    }
+    try {
+        fs::rename(tmp, final_path);
     } catch (const std::exception& e) {
         SPDLOG_ERROR("daemon: failed to write state: {}", e.what());
         std::error_code ec;
