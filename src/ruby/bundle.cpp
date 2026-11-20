@@ -76,10 +76,19 @@ fs::path ensure_ruby_bundle_embedded(const fs::path& den_home) {
     fs::remove(tmp_archive, ec);
 
     // Relocate the Ruby binary from its original hardcoded prefix
-    // to the unpacked location.
+    // to the unpacked location. .unpacked is written only after this returns:
+    // a thrown relocate must not stick, or the next launch keeps the bad tree.
     static const std::string ORIGINAL_RUBY_PREFIX =
         "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2";
-    relocate_ruby(ruby_dir, ORIGINAL_RUBY_PREFIX);
+    try {
+        relocate_ruby(ruby_dir, ORIGINAL_RUBY_PREFIX);
+    } catch (...) {
+        std::error_code rec;
+        fs::remove_all(ruby_dir, rec);
+        ::flock(fd, LOCK_UN);
+        ::close(fd);
+        throw;
+    }
 
     // Make the ruby binary executable.
     auto ruby_bin = ruby_dir / "ruby" / "bin" / "ruby";

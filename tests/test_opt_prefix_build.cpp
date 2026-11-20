@@ -31,7 +31,9 @@ struct TempTree {
     fs::path root;
     TempTree() {
         std::random_device rd;
-        root = fs::temp_directory_path() / ("den-optprefix-" + std::to_string(rd()));
+        // /tmp, not the user temp dir: that path plus "/home/ruby" is longer
+        // than the baked portable-ruby prefix, so relocate_ruby cannot pad it.
+        root = fs::path("/tmp") / ("den-optprefix-" + std::to_string(rd()));
         fs::create_directories(root);
         root = fs::canonical(root);
     }

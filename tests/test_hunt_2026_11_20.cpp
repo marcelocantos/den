@@ -166,3 +166,44 @@ TEST_CASE("install_update_tarball does not replace the binary from a short extra
     CHECK_THROWS_AS(install_update_tarball(truncated, exe, false), UserError);
     CHECK(slurp(exe) == original);
 }
+TEST_CASE("relocate_ruby keeps bytes around a shorter prefix") {
+    const std::string original = "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2";
+    const std::string trailer = "TRAILER-SHOULD-SURVIVE-1234567890";
+    const std::string head = "HEAD ";
+    // A short prefix. macOS temp directories are longer than the baked path.
+    Tmp tmp("x");
+    fs::path ruby_dir = fs::path("/tmp") / ("dnrb" + std::to_string(::getpid()));
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code ec;
+            fs::remove_all(p, ec);
+        }
+    } cleanup{ruby_dir};
+    fs::remove_all(ruby_dir);
+    auto bin = ruby_dir / "ruby" / "bin" / "ruby";
+    write_bytes(bin, head + original + trailer);
+    const auto before = slurp(bin);
+    relocate_ruby(ruby_dir, original);
+    auto after = slurp(bin);
+    CHECK(after.size() == before.size());
+    CHECK(after.find(trailer) != std::string::npos);
+    CHECK(after.find(head) == 0);
+    CHECK(after.find('\0') != std::string::npos);
+}
+TEST_CASE("relocate_ruby fails closed when the new prefix is longer") {
+    const std::string original = "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2";
+    fs::path ruby_dir = fs::path("/tmp") / std::string(80, 'L');
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code ec;
+            fs::remove_all(p, ec);
+        }
+    } cleanup{ruby_dir};
+    fs::remove_all(ruby_dir);
+    auto bin = ruby_dir / "ruby" / "bin" / "ruby";
+    write_bytes(bin, original);
+    CHECK_THROWS_AS(relocate_ruby(ruby_dir, original), Error);
+    CHECK(slurp(bin) == original);
+}
