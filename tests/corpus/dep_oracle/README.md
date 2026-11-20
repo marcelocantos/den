@@ -17,12 +17,16 @@ the test locks their combined list by digest. Supplemental results are
 reported separately.
 
 A formula matches when its stable, direct dependency declarations agree on
-every platform tag published in the snapshot. Homebrew's `variations` object
-replaces individual fields for that tag. Unspecified fields inherit the
-top-level value. Comparison covers the five phase sets, no-linkage
+the top-level Apple Silicon Golden Gate view and every platform tag
+published in the snapshot. Homebrew's `variations` object replaces
+individual fields for that tag. Unspecified fields inherit the top-level
+value. Comparison covers the five phase sets, no-linkage
 dependencies, and macOS-provided dependencies with their version bounds.
 HEAD dependencies and non-package requirements such as Xcode are separate
 Homebrew fields outside this stable formula comparison.
+
+[Homebrew's API generator](https://docs.brew.sh/rubydoc/Homebrew/DevCmd/GenerateFormulaApi.html)
+defines the platform used for the top-level record.
 
 Run from a configured build directory with
 `./den_tests --test-suite=formula_dependency_oracle`.

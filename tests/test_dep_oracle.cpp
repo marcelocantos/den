@@ -119,7 +119,9 @@ TEST_SUITE("formula_dependency_oracle") {
         const auto snapshot = json::parse(read_snapshot(root / "formula.json.gz"));
         REQUIRE(snapshot.is_array());
 
-        std::set<std::string> platforms;
+        // The API generator evaluates the top-level record on the newest
+        // supported macOS on ARM. It has no separate variation for that view.
+        std::set<std::string> platforms{"arm64_golden_gate"};
         std::map<std::string, const json*> sample;
         for (const auto& formula : snapshot) {
             const auto name = formula.at("name").get<std::string>();

@@ -11,8 +11,8 @@
 //     values in the Ruby source verbatim.
 //   * Formulae listed in `tests/corpus/complex_formulae.txt` classify as
 //     COMPLEX and every expected complexity marker is present.
-//   * For each SIMPLE formula, the native parser's `build_commands` and
-//     `env_settings` match the golden JSON at `tests/corpus/golden/<name>.json`
+//   * For each SIMPLE formula, the native parser's build commands, environment
+//     settings and dependency groups match `tests/corpus/golden/<name>.json`
 //     field-by-field. The golden files are precomputed by a dev-time
 //     Ruby extractor (`scripts/update-oracle-golden.rb`) that evaluates
 //     the formula's install method via a minimal Formula stub. The
@@ -285,15 +285,12 @@ TEST_SUITE("formula_parser_oracle") {
             CHECK_MESSAGE(p.env_settings == expected_env,
                           name << " env_settings diverged from golden");
 
-            // Published-JSON dependency groups, stored on the golden so a
-            // SIMPLE formula cannot lose them silently. The values are the
-            // pinned formula.json arrays, not a live Ruby extract.
+            // The Ruby generator records these groups while loading the
+            // pinned formula, independently of the native parser.
             REQUIRE_MESSAGE(golden.contains("dependencies"),
                             name << " golden is missing dependencies");
             const auto& deps = golden["dependencies"];
-            auto as_vec = [](const nlohmann::json& v) {
-                return v.get<std::vector<std::string>>();
-            };
+            auto as_vec = [](const nlohmann::json& v) { return v.get<std::vector<std::string>>(); };
             CHECK(p.build_deps == as_vec(deps.at("build")));
             CHECK(p.runtime_deps == as_vec(deps.at("runtime")));
             CHECK(p.optional_deps == as_vec(deps.at("optional")));

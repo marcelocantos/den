@@ -326,29 +326,13 @@ TEST_SUITE("multi_provider::go") {
         auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
         REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
         CHECK(out.find("invalid package name") == std::string::npos);
-        bool materialised = false;
-        std::error_code ec;
-        auto envs = tmp.path / "envs";
-        if (fs::exists(envs, ec)) {
-            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
-                if (entry.path().filename() == "gofumpt" && entry.is_symlink(ec)) {
-                    materialised = true;
-                }
-            }
-        }
-        CHECK_MESSAGE(materialised, "gofumpt was not linked into env bin/:\n" << out);
+        const auto bin = tmp.path / "envs" / "ROOT" / "bin" / "gofumpt";
+        CHECK_MESSAGE(fs::is_symlink(bin), "gofumpt was not linked into env bin/:\n" << out);
+        CHECK(fs::is_regular_file(bin));
         CHECK(fs::exists(tmp.path / "providers" / "go" / "mvdan.cc" / "gofumpt@v0.7.0"));
         auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
         CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
-        bool still_linked = false;
-        if (fs::exists(envs, ec)) {
-            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
-                if (entry.path().filename() == "gofumpt" && entry.is_symlink(ec)) {
-                    still_linked = true;
-                }
-            }
-        }
-        CHECK_FALSE(still_linked);
+        CHECK_FALSE(fs::is_symlink(bin));
     }
 
     TEST_CASE("module path without version installs and materialises into env bin") {
@@ -361,28 +345,12 @@ TEST_SUITE("multi_provider::go") {
         auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
         REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
         CHECK(out.find("invalid package name") == std::string::npos);
-        bool materialised = false;
-        std::error_code ec;
-        auto envs = tmp.path / "envs";
-        if (fs::exists(envs, ec)) {
-            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
-                if (entry.path().filename() == "hey" && entry.is_symlink(ec)) {
-                    materialised = true;
-                }
-            }
-        }
-        CHECK_MESSAGE(materialised, "hey was not linked into env bin/:\n" << out);
+        const auto bin = tmp.path / "envs" / "ROOT" / "bin" / "hey";
+        CHECK_MESSAGE(fs::is_symlink(bin), "hey was not linked into env bin/:\n" << out);
+        CHECK(fs::is_regular_file(bin));
         auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
         CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
-        bool still_linked = false;
-        if (fs::exists(envs, ec)) {
-            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
-                if (entry.path().filename() == "hey" && entry.is_symlink(ec)) {
-                    still_linked = true;
-                }
-            }
-        }
-        CHECK_FALSE(still_linked);
+        CHECK_FALSE(fs::is_symlink(bin));
     }
 }
 
