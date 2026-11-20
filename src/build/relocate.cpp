@@ -53,13 +53,18 @@ void write_file(const fs::path& path, const std::string& content) {
         }
     }
     std::error_code ec;
+    fs::permissions(tmp, perms, ec);
+    if (ec) {
+        std::error_code rec;
+        fs::remove(tmp, rec);
+        throw Error("failed to preserve permissions for " + path.string() + ": " + ec.message());
+    }
     fs::rename(tmp, path, ec);
     if (ec) {
         std::error_code rec;
         fs::remove(tmp, rec);
         throw Error("failed to replace " + path.string() + ": " + ec.message());
     }
-    fs::permissions(path, perms, ec);
 }
 
 /// Check if a file is likely a text file (no null bytes in first 8KB).

@@ -9,6 +9,7 @@
 #include "build/relocate.h"
 #include "core/config.h"
 #include "core/error.h"
+#include "core/self_exe.h"
 #include "daemon/daemon.h"
 #include "daemon/inuse.h"
 #include "daemon/upgrade_pass.h"
@@ -140,6 +141,40 @@ pid_t reparented_sleep() {
 }
 
 } // namespace
+
+#ifdef __APPLE__
+TEST_CASE("relocation reports a denied mode change without replacing the executable") {
+    constexpr auto test_name =
+        "relocation reports a denied mode change without replacing the executable";
+    constexpr auto fixture_env = "DEN_TEST_RELOCATE_MODE_DIR";
+    const std::string original = "#!/bin/sh\nprintf '%s\\n' @@HOMEBREW_PREFIX@@\n";
+    if (const char* fixture = std::getenv(fixture_env)) {
+        const auto executable = fs::path(fixture) / "run";
+        std::error_code denied;
+        fs::permissions(executable, fs::perms::owner_all, denied);
+        REQUIRE(denied);
+        CHECK_THROWS_WITH_AS(relocate_text_placeholders(fixture, "/prefix", "/cellar"),
+                             doctest::Contains("permissions"), Error);
+        CHECK(slurp(executable) == original);
+        CHECK((fs::status(executable).permissions() & fs::perms::owner_exec) != fs::perms::none);
+        CHECK_FALSE(fs::exists(executable.string() + ".tmp"));
+        return;
+    }
+
+    Tmp tmp("den-hunt-mode-");
+    const auto dir = fs::canonical(tmp.path);
+    write_bytes(dir / "run", original);
+    fs::permissions(dir / "run", fs::perms::owner_all);
+    const auto self = current_executable_path();
+    REQUIRE(self);
+    const auto res = run_tool(
+        {"/usr/bin/sandbox-exec", "-D", "FIXTURE=" + dir.string(), "-p",
+         "(version 1) (allow default) (deny file-write-mode (subpath (param \"FIXTURE\")))",
+         self->string(), std::string("--test-case=") + test_name},
+        {{fixture_env, dir.string()}});
+    CHECK_MESSAGE(res.exit_code == 0, res.output);
+}
+#endif
 
 TEST_CASE("extract_archive rejects a ustar member that ends early") {
     Tmp tmp("den-hunt-ar-");
