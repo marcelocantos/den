@@ -78,9 +78,10 @@ std::optional<ServiceSpec> resolve_service_spec(const Config& config, const std:
 /// observed within a few seconds).
 bool start_service(const Config& config, const ServiceSpec& spec);
 
-/// Stop a service. Signals the process that holds the supervisor lock on
-/// `sup.pid`, then the service child if the supervisor does not reap it.
-/// A pid recorded in `sup.pid` that does not hold that lock is not signalled.
+/// Stop a service. Checks that `sup.pid` is locked before signalling the
+/// recorded supervisor PID. Escalation checks the child's session against
+/// the supervisor's. A live child PID with no supervisor to corroborate it
+/// causes the stop to fail.
 /// Returns true only once the supervisor and its service child are dead
 /// (or there was no service pid). `timeout_secs` is how long to wait after
 /// SIGTERM before SIGKILL.
