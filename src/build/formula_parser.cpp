@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <regex>
 #include <sstream>
 
@@ -555,6 +556,55 @@ bool has_dep_modifier(const std::string& rest) {
     return false;
 }
 
+// Major component of OS::Mac::CLT.latest_clang_version (Homebrew
+// os/mac/xcode.rb). DevelopmentTools.clang_build_version returns that
+// component while a macOS bottle tag is being simulated. big_sur is the
+// method's fallback. Linux and unknown tags stay unresolved.
+std::optional<int> simulated_clang_build_version(std::string_view platform_tag) {
+    if (platform_tag.empty() || platform_tag.ends_with("_linux"))
+        return std::nullopt;
+    if (platform_tag.starts_with("arm64_"))
+        platform_tag.remove_prefix(6);
+    static constexpr std::pair<std::string_view, int> kBuilds[] = {
+        {"golden_gate", 2100}, {"tahoe", 2100},    {"sequoia", 1700}, {"sonoma", 1600},
+        {"ventura", 1500},     {"monterey", 1400}, {"big_sur", 1300},
+    };
+    for (const auto& [release, build] : kBuilds) {
+        if (platform_tag == release)
+            return build;
+    }
+    return std::nullopt;
+}
+
+bool clang_version_holds(int clang, std::string_view op, int threshold) {
+    if (op == "<=")
+        return clang <= threshold;
+    if (op == ">=")
+        return clang >= threshold;
+    if (op == "<")
+        return clang < threshold;
+    if (op == ">")
+        return clang > threshold;
+    if (op == "==")
+        return clang == threshold;
+    return false;
+}
+
+// A trailing `if DevelopmentTools.clang_build_version <op> <integer>`.
+// Returns false when `guard` is some other condition.
+bool parse_clang_build_guard(const std::string& guard, std::string& op, int& threshold) {
+    static const std::regex pattern(
+        R"(^DevelopmentTools\.clang_build_version[ \t]*(<=|>=|==|<|>)[ \t]*([0-9]+)[ \t]*$)");
+    std::smatch match;
+    if (!std::regex_match(guard, match, pattern))
+        return false;
+    op = match[1].str();
+    threshold = 0;
+    for (char c : match[2].str())
+        threshold = threshold * 10 + (c - '0');
+    return true;
+}
+
 bool consume_arrow(std::string& tail) {
     if (!tail.starts_with("=>"))
         return true;
@@ -618,13 +668,37 @@ bool record_dep_tags(ParsedFormula& result, const std::string& name,
 
 // Returns true when the line is an unrecognised depends_on in a block
 // the published JSON would have included.
-bool take_depends_line(const std::string& line, ParsedFormula& result) {
+bool take_depends_line(const std::string& line, ParsedFormula& result,
+                       std::string_view platform_tag) {
     constexpr std::string_view kKeyword = "depends_on";
     if (!starts_with_word(line, "depends_on"))
         return false;
     auto rest = trim_ws(line.substr(kKeyword.size()));
-    if (has_dep_modifier(rest))
-        return true;
+    if (has_dep_modifier(rest)) {
+        auto pos = rest.find(" if ");
+        int quotes = 0;
+        bool quoted = false;
+        if (pos != std::string::npos) {
+            for (size_t i = 0; i < pos; ++i) {
+                if (rest[i] == '"')
+                    ++quotes;
+            }
+            quoted = quotes % 2 != 0;
+        }
+        if (pos == std::string::npos || quoted)
+            return true;
+        std::string op;
+        int threshold = 0;
+        if (!parse_clang_build_guard(trim_ws(rest.substr(pos + 4)), op, threshold))
+            return true;
+        auto clang = simulated_clang_build_version(platform_tag);
+        if (!clang || !clang_version_holds(*clang, op, threshold)) {
+            if (!clang)
+                return true;
+            return false;
+        }
+        rest = trim_ws(rest.substr(0, pos));
+    }
     if (symbol_requirement(rest) || keyword_requirement(rest))
         return false;
     if (rest.empty() || rest[0] != '"')
@@ -714,7 +788,7 @@ void extract_dependencies(const std::string& source, ParsedFormula& result,
             if (system_dep)
                 unrecognised = dynamic_scope || !take_macos_provided_dep(line, result);
             else if (starts_with_word(line, "depends_on"))
-                unrecognised = dynamic_scope || take_depends_line(line, result);
+                unrecognised = dynamic_scope || take_depends_line(line, result, platform_tag);
             else if (line.find("depends_on") != std::string::npos ||
                      line.find("uses_from_macos") != std::string::npos)
                 unrecognised = contains_dependency_call(line);

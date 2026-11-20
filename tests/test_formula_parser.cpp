@@ -445,6 +445,58 @@ end
         REQUIRE(!p.build_commands.empty());
     }
 
+    // Homebrew simulates OS::Mac::CLT.latest_clang_version while generating
+    // a bottle tag. The major component is the clang build version.
+    TEST_CASE("clang build version guards follow the simulated CLT version") {
+        std::string src = R"(class Fake < Formula
+  url "https://example.com/fake-1.0.tar.gz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+
+  on_macos do
+    depends_on "llvm" => [:build, :no_linkage] if DevelopmentTools.clang_build_version <= 1400
+    depends_on "oldclang" => :build if DevelopmentTools.clang_build_version <= 1699
+    depends_on "newclang" => :build if DevelopmentTools.clang_build_version >= 1700
+  end
+
+  def install
+    system "make", "install"
+  end
+end
+)";
+        auto big_sur = parse_formula(src, "/opt/den/fake/1.0", "fake", "big_sur");
+        CHECK(big_sur.complexity == FormulaComplexity::Simple);
+        CHECK(big_sur.build_deps == std::vector<std::string>{"llvm", "oldclang"});
+        CHECK(big_sur.no_linkage_deps == std::vector<std::string>{"llvm"});
+
+        auto monterey = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_monterey");
+        CHECK(monterey.complexity == FormulaComplexity::Simple);
+        CHECK(monterey.build_deps == std::vector<std::string>{"llvm", "oldclang"});
+        CHECK(monterey.no_linkage_deps == std::vector<std::string>{"llvm"});
+
+        auto sonoma = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_sonoma");
+        CHECK(sonoma.complexity == FormulaComplexity::Simple);
+        CHECK(sonoma.build_deps == std::vector<std::string>{"oldclang"});
+        CHECK(sonoma.no_linkage_deps.empty());
+
+        auto sequoia = parse_formula(src, "/opt/den/fake/1.0", "fake", "sequoia");
+        CHECK(sequoia.complexity == FormulaComplexity::Simple);
+        CHECK(sequoia.build_deps == std::vector<std::string>{"newclang"});
+        CHECK(sequoia.no_linkage_deps.empty());
+
+        auto golden = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_golden_gate");
+        CHECK(golden.complexity == FormulaComplexity::Simple);
+        CHECK(golden.build_deps == std::vector<std::string>{"newclang"});
+
+        auto linux = parse_formula(src, "/opt/den/fake/1.0", "fake", "x86_64_linux");
+        CHECK(linux.complexity == FormulaComplexity::Simple);
+        CHECK(linux.build_deps.empty());
+
+        auto unresolved = parse_formula(src, "/opt/den/fake/1.0", "fake");
+        CHECK(unresolved.complexity == FormulaComplexity::Complex);
+        CHECK(has_marker(unresolved, "depends_on"));
+        CHECK(unresolved.build_deps.empty());
+    }
+
     TEST_CASE("unrecognised depends_on tag downgrades the formula to COMPLEX") {
         std::string src = R"(class Fake < Formula
   url "https://example.com/fake-1.0.tar.gz"
