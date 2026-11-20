@@ -14,6 +14,7 @@
 #include "../env/environment.h"
 #include "../env/manifest.h"
 #include "../env/version_change.h"
+#include "../core/path_component.h"
 #include "../store/pins.h"
 #include "../store/store.h"
 #include "../trust/unattended.h"
@@ -43,7 +44,7 @@ bool cask_only(const Config& config, const std::vector<std::string>& names) {
         std::string_view token = name;
         if (token.starts_with("cask/"))
             token.remove_prefix(5);
-        if (!is_cask_installed(config, token))
+        if (!is_path_component(token) || !is_cask_installed(config, token))
             return false;
     }
     return true;
@@ -373,7 +374,9 @@ void upgrade_packages(const Config& config, PackageProvider& provider, const Pac
     // homebrew "upgrade" over it. This matches the daemon's maintenance
     // cycle, which reads only the homebrew bucket.
     const auto installed_scheme = [&config](const std::string& name, const std::string& version) {
-        return installed_version_scheme(config.store / keg_name(name) / version);
+        if (name.starts_with("cask/"))
+            return 0;
+        return installed_version_scheme(package_path(config.store, keg_name(name), version));
     };
 
     const auto pins = read_pins(config.den_home);

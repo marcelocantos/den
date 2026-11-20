@@ -148,8 +148,8 @@ std::string relink_file(const fs::path& file, const fs::path& store,
 
 std::string relink_blocker(const fs::path& store, const std::string& dep,
                            const std::string& version) {
+    const auto keg = package_path(store, dep, version);
     const auto link = store.parent_path() / "opt" / dep;
-    const auto keg = store / dep / version;
     std::error_code ec;
     if (fs::symlink_status(link, ec).type() != fs::file_type::symlink) {
         return link.string() +

@@ -5,6 +5,7 @@
 
 #include "../core/config.h"
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "exec.h"
 
 #include <cctype>
@@ -26,6 +27,8 @@ fs::path provider_root(const Config& config) {
 }
 
 fs::path pkg_versioned_root(const Config& config, std::string_view name, std::string_view version) {
+    require_path_component(name, "pip package name");
+    require_path_component(version, "pip package version");
     return provider_root(config) / std::string(name) / std::string(version);
 }
 
@@ -212,6 +215,7 @@ InstallResult PythonProvider::install(const Config& config, std::string_view nam
 }
 
 void PythonProvider::uninstall(const Config& config, std::string_view name) {
+    require_path_component(name, "pip package name");
     // pip packages are self-contained venvs — reclaim immediately.
     auto pkg_root = provider_root(config) / std::string(name);
     std::error_code ec;

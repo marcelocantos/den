@@ -5,6 +5,7 @@
 
 #include "../core/config.h"
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "exec.h"
 
 #include <cctype>
@@ -25,10 +26,6 @@ fs::path provider_root(const Config& config) {
     return config.den_home / "providers" / "npm";
 }
 
-fs::path pkg_versioned_root(const Config& config, std::string_view name, std::string_view version) {
-    return provider_root(config) / std::string(name) / std::string(version);
-}
-
 // npm package names: lowercase, may be scoped (@scope/name), and may contain
 // digits, hyphens, dots, underscores. We accept the user-typed form and reject
 // path traversal / leading dots.
@@ -36,7 +33,10 @@ bool valid_npm_name(std::string_view name) {
     if (name.empty() || name.front() == '.') {
         return false;
     }
-    if (name.find("..") != std::string_view::npos) {
+    const auto slash = name.find('/');
+    if (!is_path_component(name) &&
+        (slash == std::string_view::npos || !name.starts_with('@') || slash <= 1 ||
+         !is_path_component(name.substr(0, slash)) || !is_path_component(name.substr(slash + 1)))) {
         return false;
     }
     for (char c : name) {
@@ -47,6 +47,13 @@ bool valid_npm_name(std::string_view name) {
         }
     }
     return true;
+}
+
+fs::path pkg_versioned_root(const Config& config, std::string_view name, std::string_view version) {
+    if (!valid_npm_name(name))
+        throw UserError("npm provider: invalid package name for a filesystem path");
+    require_path_component(version, "npm package version");
+    return provider_root(config) / std::string(name) / std::string(version);
 }
 
 // Read the installed version from <root>/node_modules/<name>/package.json.
@@ -161,6 +168,8 @@ InstallResult NodeProvider::install(const Config& config, std::string_view name,
 }
 
 void NodeProvider::uninstall(const Config& config, std::string_view name) {
+    if (!valid_npm_name(name))
+        throw UserError("npm provider: invalid package name for a filesystem path");
     auto pkg_root = provider_root(config) / std::string(name);
     std::error_code ec;
     fs::remove_all(pkg_root, ec);

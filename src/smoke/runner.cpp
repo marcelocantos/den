@@ -9,6 +9,7 @@
 #include "../env/manifest.h"
 #include "../index/index.h"
 #include "../provider/homebrew_provider.h"
+#include "../store/store.h"
 
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -197,7 +198,7 @@ std::vector<SmokeResult> run_smoke_tests(const fs::path& test_defs_json, const C
         }
 
         // Determine the package prefix in the store.
-        auto pkg_prefix = config.store / name / pkg->version;
+        auto pkg_prefix = package_path(config.store, keg_name(name), pkg->version);
         if (!fs::is_directory(pkg_prefix)) {
             SPDLOG_ERROR("{}: installed but prefix not found at {}", name, pkg_prefix.string());
             result.installed = false;

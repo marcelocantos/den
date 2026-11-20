@@ -4,6 +4,7 @@
 #include "relocate.h"
 
 #include "core/error.h"
+#include "core/path_component.h"
 #include "core/self_exe.h"
 #include "provider/exec.h"
 #include "store/store.h"
@@ -850,7 +851,7 @@ bool split_opt_reference(const std::string& name, std::string& dep, std::string&
     const auto slash = rest.find('/');
     dep = rest.substr(0, slash);
     tail = slash == std::string::npos ? "" : rest.substr(slash);
-    return !dep.empty();
+    return is_path_component(dep);
 }
 
 /// Why den cannot rely on `<prefix>/opt/<dep>` for a load command, or empty

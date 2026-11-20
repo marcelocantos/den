@@ -6,6 +6,7 @@
 #include "../build/macho_scan.h"
 #include "../build/relocate.h"
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "../env/manifest.h"
 #include "link.h"
 
@@ -22,10 +23,14 @@ namespace den {
 std::string keg_name(std::string_view name) {
     if (std::count(name.begin(), name.end(), '/') != 2)
         return std::string(name);
+    if (!is_valid_package_name(std::string(name)))
+        throw UserError("invalid qualified formula name");
     return std::string(name.substr(name.rfind('/') + 1));
 }
 
 fs::path package_path(const fs::path& store, const std::string& name, const std::string& version) {
+    require_path_component(name, "package name");
+    require_path_component(version, "package version");
     return store / name / version;
 }
 

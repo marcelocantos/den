@@ -8,6 +8,7 @@
 
 #include "core/error.h"
 #include "provider/exec.h"
+#include "store/store.h"
 
 #include <spdlog/spdlog.h>
 
@@ -152,7 +153,7 @@ void sign(const fs::path& file) {
 
 MachoFixContext macho_fix_context(const fs::path& store, const std::string& name,
                                   const std::string& version) {
-    return {store / name / version, opt_prefix_for(store, name), store, name};
+    return {package_path(store, name, version), opt_prefix_for(store, name), store, name};
 }
 
 std::string fixup_load_path(const std::string& path, const fs::path& file,

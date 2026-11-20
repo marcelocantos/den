@@ -250,7 +250,7 @@ SourcePlanResult run_source_plan(const Config& config, const PackageIndex& idx,
     };
     for (const auto& step : plan.steps) {
         if (step.action == SourceStepAction::Installed) {
-            opt_link(step.name, config.store / keg_name(step.name) / step.version);
+            opt_link(step.name, package_path(config.store, keg_name(step.name), step.version));
             continue;
         }
         const Package* pkg = idx.find(step.name);
@@ -288,7 +288,7 @@ SourcePlanResult run_source_plan(const Config& config, const PackageIndex& idx,
                 continue;
             }
             clear_refused_install(config, step.name, step.version);
-            opt_link(step.name, config.store / keg_name(step.name) / step.version);
+            opt_link(step.name, package_path(config.store, keg_name(step.name), step.version));
             out.poured.push_back(step.name);
             continue;
         }
