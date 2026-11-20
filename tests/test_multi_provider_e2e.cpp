@@ -340,6 +340,15 @@ TEST_SUITE("multi_provider::go") {
         CHECK(fs::exists(tmp.path / "providers" / "go" / "mvdan.cc" / "gofumpt"));
         auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
         CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
+        bool still_linked = false;
+        if (fs::exists(envs, ec)) {
+            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
+                if (entry.path().filename() == "gofumpt" && entry.is_symlink(ec)) {
+                    still_linked = true;
+                }
+            }
+        }
+        CHECK_FALSE(still_linked);
     }
 
     TEST_CASE("module path without version installs and materialises into env bin") {
@@ -348,7 +357,7 @@ TEST_SUITE("multi_provider::go") {
             return;
         }
         TempDir tmp;
-        const char* spec = "golang.org/x/tools/cmd/stringer";
+        const char* spec = "github.com/rakyll/hey";
         auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
         REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
         CHECK(out.find("invalid package name") == std::string::npos);
@@ -357,14 +366,23 @@ TEST_SUITE("multi_provider::go") {
         auto envs = tmp.path / "envs";
         if (fs::exists(envs, ec)) {
             for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
-                if (entry.path().filename() == "stringer" && entry.is_symlink(ec)) {
+                if (entry.path().filename() == "hey" && entry.is_symlink(ec)) {
                     materialised = true;
                 }
             }
         }
-        CHECK_MESSAGE(materialised, "stringer was not linked into env bin/:\n" << out);
+        CHECK_MESSAGE(materialised, "hey was not linked into env bin/:\n" << out);
         auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
         CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
+        bool still_linked = false;
+        if (fs::exists(envs, ec)) {
+            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
+                if (entry.path().filename() == "hey" && entry.is_symlink(ec)) {
+                    still_linked = true;
+                }
+            }
+        }
+        CHECK_FALSE(still_linked);
     }
 }
 

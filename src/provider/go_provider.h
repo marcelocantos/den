@@ -14,9 +14,11 @@ namespace den {
 /// `binary_paths()` surfaces `bin/` to the env like a Homebrew keg.
 ///
 /// Naming: a name containing `/` (a module path such as
-/// `mvdan.cc/gofumpt`) is installed verbatim; a bare name is resolved
-/// through a small table of well-known Go tools. `GOPATH`/`GOMODCACHE` are
-/// redirected into den's cache so installs never touch `~/go`.
+/// `mvdan.cc/gofumpt` or `honnef.co/go/tools/cmd/staticcheck@latest`) is
+/// installed as that module. A trailing `@version` is the `go install`
+/// version, not part of the stored name. A bare name is resolved through a
+/// small table of well-known Go tools. `GOPATH`/`GOMODCACHE` are redirected
+/// into den's cache so installs never touch `~/go`.
 ///
 /// `accepts()` returns false: Go is selected only via `--provider go` or a
 /// manifest hint.

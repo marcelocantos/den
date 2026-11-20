@@ -13,8 +13,10 @@ namespace den {
 
 namespace fs = std::filesystem;
 
-/// Validate a package name. Must match [a-zA-Z0-9_][a-zA-Z0-9_.+-]*(@[a-zA-Z0-9]+)?
-/// and must not contain "..".
+/// Validate a package name. Allows Homebrew names (`jq`, `python@3.12`,
+/// `boost+icu`) and Go module paths (`honnef.co/go/tools/cmd/staticcheck`,
+/// with an optional `@version` suffix). Rejects empty names, path traversal
+/// (`..`, absolute, empty segments), and shell metacharacters.
 bool is_valid_package_name(const std::string& name);
 
 /// Recursively symlink the contents of each `subdir` under `pkg_path` into

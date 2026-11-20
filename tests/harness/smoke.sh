@@ -652,9 +652,9 @@ _provider_step() {
 # the runner. Defaults are tiny, dependency-light, widely available packages.
 PY_PKG="${PY_PKG:-cowsay}"
 NODE_PKG="${NODE_PKG:-is-thirteen}"
-# Bare alias the go provider maps to a module path (it appends @latest itself;
-# an explicit @version or raw module path is currently rejected downstream).
-GO_PKG="${GO_PKG:-staticcheck}"
+# Full module path plus @version (🎯T77). The provider accepts the suffix,
+# stores the path, and links the last component (staticcheck) into env bin/.
+GO_PKG="${GO_PKG:-honnef.co/go/tools/cmd/staticcheck@latest}"
 CARGO_PKG="${CARGO_PKG:-ripgrep}"
 
 step_python_provider() { _provider_step "python_provider" "pip" "pip3" "${PY_PKG}" "cowsay"; }
