@@ -31,6 +31,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <poll.h>
 #include <signal.h>
 #include <string>
 #include <sys/file.h>
@@ -503,6 +504,65 @@ TEST_CASE("in-use check is unknown when a keg subtree is unreadable") {
     auto probe = files_in_use_under(blocked.parent_path()).probe;
     fs::permissions(blocked, fs::perms::owner_all);
     CHECK(probe == InUseProbe::Unknown);
+}
+
+TEST_CASE("two processes accepting different installs serialize their ledger changes") {
+    Tmp tmp("den-hunt-trust-lock-");
+    Config cfg;
+    cfg.den_home = tmp.path;
+    for (const char* name : {"alpha", "beta"})
+        record_refused_install(cfg, {.name = name, .version = "1.0"});
+
+    auto lock_path = degraded_installs_path(cfg);
+    lock_path += ".lock";
+    const int lock = ::open(lock_path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    REQUIRE(lock >= 0);
+    REQUIRE(::flock(lock, LOCK_EX) == 0);
+    int ready[2];
+    REQUIRE(::pipe(ready) == 0);
+    int done[2];
+    REQUIRE(::pipe(done) == 0);
+
+    auto accept = [&](const char* name) -> pid_t {
+        const pid_t pid = ::fork();
+        if (pid != 0)
+            return pid;
+        ::close(lock);
+        ::close(ready[0]);
+        ::close(done[0]);
+        if (::write(ready[1], "r", 1) != 1)
+            ::_exit(1);
+        try {
+            const bool accepted = accept_refused_install(cfg, name, "1.0");
+            ::_exit(accepted && ::write(done[1], "a", 1) == 1 ? 0 : 1);
+        } catch (...) {
+            ::_exit(1);
+        }
+    };
+    PidReaper alpha{accept("alpha")};
+    PidReaper beta{accept("beta")};
+    REQUIRE(alpha.pid > 0);
+    REQUIRE(beta.pid > 0);
+    ::close(ready[1]);
+    ::close(done[1]);
+    char signal;
+    REQUIRE(::read(ready[0], &signal, 1) == 1);
+    REQUIRE(::read(ready[0], &signal, 1) == 1);
+    ::close(ready[0]);
+
+    // Either unlocked writer would complete while the parent still owns the lock.
+    pollfd completion{done[0], POLLIN, 0};
+    CHECK(::poll(&completion, 1, 1000) == 0);
+    ::close(lock);
+    for (auto* child : {&alpha, &beta}) {
+        int status = 0;
+        REQUIRE(::waitpid(child->pid, &status, 0) == child->pid);
+        child->pid = -1;
+        CHECK(status == 0);
+    }
+    ::close(done[0]);
+    CHECK(is_install_accepted(cfg, "alpha", "1.0"));
+    CHECK(is_install_accepted(cfg, "beta", "1.0"));
 }
 
 TEST_CASE("stop_service kills the service child when the supervisor cannot forward the signal") {
