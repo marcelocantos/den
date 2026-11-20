@@ -38,6 +38,7 @@ namespace {
 constexpr uint32_t START_POLL_TIMEOUT_MS = 2000;
 constexpr uint32_t START_POLL_INTERVAL_MS = 10;
 constexpr uint32_t STOP_POLL_INTERVAL_MS = 50;
+constexpr uint32_t STOP_KILL_GRACE_MS = 1000;
 constexpr uint32_t MONITOR_POLL_INTERVAL_MS = 50;
 constexpr uint64_t LONG_RUN_RESET_SECS = 30;
 constexpr uint32_t BACKOFF_INITIAL_MS = 1000;
@@ -597,39 +598,114 @@ bool start_service(const Config& config, const ServiceSpec& spec) {
 // ---- Public API: stop -----------------------------------------------------
 
 bool stop_service(const Config& config, const std::string& name, uint32_t timeout_secs) {
-    auto sup_path = sup_pid_path(config, name);
-    auto sup = read_pid_file(sup_path);
-    if (!sup || !pid_alive(*sup)) {
-        // Already stopped. Clean stale pid files defensively.
+    const auto sup_path = sup_pid_path(config, name);
+    const auto svc_path = svc_pid_path(config, name);
+
+    auto remove_pid_files = [&]() {
         std::error_code ec;
         fs::remove(sup_path, ec);
-        fs::remove(svc_pid_path(config, name), ec);
+        fs::remove(svc_path, ec);
+    };
+    auto child_alive = [&]() {
+        if (auto svc = read_pid_file(svc_path))
+            return pid_alive(*svc);
+        return false;
+    };
+    // The supervisor is already gone, so it cannot reap or respawn the child.
+    // Signal that child directly. Never signal the pid sitting in sup.pid:
+    // a free lock means that pid is not the supervisor.
+    auto reap_orphaned_child = [&]() {
+        if (auto svc = read_pid_file(svc_path)) {
+            if (pid_alive(*svc) && ::kill(static_cast<pid_t>(*svc), SIGKILL) != 0 &&
+                errno != ESRCH) {
+                SPDLOG_WARN("services: SIGKILL to child of '{}' failed: {}", name,
+                            std::strerror(errno));
+            }
+        }
+        uint32_t waited_ms = 0;
+        while (child_alive()) {
+            if (waited_ms >= STOP_KILL_GRACE_MS)
+                return false;
+            sleep_ms(STOP_POLL_INTERVAL_MS);
+            waited_ms += STOP_POLL_INTERVAL_MS;
+        }
+        remove_pid_files();
+        return true;
+    };
+
+    const int fd = ::open(sup_path.c_str(), O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        if (errno != ENOENT) {
+            SPDLOG_WARN("services: cannot open {}: {}", sup_path.string(), std::strerror(errno));
+            return false;
+        }
+        if (child_alive())
+            return reap_orphaned_child();
+        remove_pid_files();
         return true;
     }
+    struct Fd {
+        int fd = -1;
+        ~Fd() {
+            if (fd >= 0)
+                ::close(fd);
+        }
+    } hold{fd};
 
-    if (::kill(static_cast<pid_t>(*sup), SIGTERM) != 0) {
+    if (::flock(fd, LOCK_EX | LOCK_NB) == 0) {
+        ::flock(fd, LOCK_UN);
+        if (child_alive())
+            return reap_orphaned_child();
+        remove_pid_files();
+        return true;
+    }
+    if (errno != EWOULDBLOCK && errno != EAGAIN) {
+        SPDLOG_WARN("services: cannot lock {}: {}", sup_path.string(), std::strerror(errno));
+        return false;
+    }
+
+    // The lock is held by the supervisor. That recorded pid is the one to signal.
+    const auto sup = read_pid_file(sup_path);
+    if (!sup) {
+        SPDLOG_WARN("services: supervisor lock for '{}' is busy but sup.pid has no pid", name);
+        return false;
+    }
+
+    if (::kill(static_cast<pid_t>(*sup), SIGTERM) != 0 && errno != ESRCH) {
         SPDLOG_WARN("services: SIGTERM to supervisor of '{}' failed: {}", name,
                     std::strerror(errno));
     }
 
+    const uint32_t timeout_ms = timeout_secs * 1000;
     uint32_t waited_ms = 0;
-    uint32_t timeout_ms = timeout_secs * 1000;
     while (waited_ms < timeout_ms) {
-        if (!pid_alive(*sup))
+        if (!pid_alive(*sup) && !child_alive()) {
+            remove_pid_files();
             return true;
+        }
         sleep_ms(STOP_POLL_INTERVAL_MS);
         waited_ms += STOP_POLL_INTERVAL_MS;
     }
 
-    // Escalate.
     SPDLOG_WARN("services: supervisor of '{}' did not stop within {}s, sending SIGKILL", name,
                 timeout_secs);
-    ::kill(static_cast<pid_t>(*sup), SIGKILL);
-    sleep_ms(200);
-    std::error_code ec;
-    fs::remove(sup_path, ec);
-    fs::remove(svc_pid_path(config, name), ec);
-    return !pid_alive(*sup);
+    if (pid_alive(*sup))
+        ::kill(static_cast<pid_t>(*sup), SIGKILL);
+    if (auto svc = read_pid_file(svc_path)) {
+        if (pid_alive(*svc))
+            ::kill(static_cast<pid_t>(*svc), SIGKILL);
+    }
+
+    waited_ms = 0;
+    while (waited_ms < STOP_KILL_GRACE_MS) {
+        if (!pid_alive(*sup) && !child_alive()) {
+            remove_pid_files();
+            return true;
+        }
+        sleep_ms(STOP_POLL_INTERVAL_MS);
+        waited_ms += STOP_POLL_INTERVAL_MS;
+    }
+    return false;
 }
 
 // Topologically order `names` so that dependents come BEFORE their
