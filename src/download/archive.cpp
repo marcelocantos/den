@@ -12,6 +12,7 @@
 
 #include <deque>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -194,6 +195,20 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
     // check the full rewritten path without false positives.
     const fs::path dest = fs::canonical(dest_in);
 
+    // A short member, a failed write, or a header that is not end-of-archive
+    // must not leave a tree a caller can rename into the Cellar or onto den.
+    bool committed = false;
+    struct DestCleanup {
+        fs::path path;
+        bool* committed;
+        ~DestCleanup() {
+            if (*committed)
+                return;
+            std::error_code ec;
+            fs::remove_all(path, ec);
+        }
+    } cleanup{dest, &committed};
+
     // Use a single write_disk extractor for the whole archive.
     // SECURE_NODOTDOT rejects .. pathnames; SECURE_SYMLINKS refuses to write
     // through a symlink on disk. Both back up the explicit checks below,
@@ -210,7 +225,8 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
     bool first_entry = true;
 
     struct archive_entry* entry = nullptr;
-    while (archive_read_next_header(ar.get(), &entry) == ARCHIVE_OK) {
+    int header_status = ARCHIVE_OK;
+    while ((header_status = archive_read_next_header(ar.get(), &entry)) == ARCHIVE_OK) {
         std::string entry_path = archive_entry_pathname(entry);
 
         // Security: reject unsafe paths.
@@ -265,28 +281,57 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
         }
 
         rc = archive_write_header(disk.get(), entry);
-        if (rc != ARCHIVE_OK) {
+        if (rc != ARCHIVE_OK && rc != ARCHIVE_WARN) {
+            throw ArchiveError("failed to write header for " + entry_path + ": " +
+                               archive_error_string(disk.get()));
+        }
+        if (rc == ARCHIVE_WARN) {
             SPDLOG_WARN("extract header warning for {}: {}", entry_path,
                         archive_error_string(disk.get()));
-            if (rc == ARCHIVE_FATAL) {
-                throw ArchiveError("failed to write header for " + entry_path + ": " +
-                                   archive_error_string(disk.get()));
-            }
         }
 
-        // Copy data blocks for regular files.
-        if (archive_entry_size(entry) > 0) {
+        // Hardlinks carry no body. Every other entry with a size must deliver
+        // that many bytes: libarchive pads a short ustar member out to the
+        // size in the header, and a caller would install the padding.
+        const bool is_hardlink = hardlink != nullptr;
+        const la_int64_t want = archive_entry_size(entry);
+        if (want > 0 && !is_hardlink) {
             const void* buf = nullptr;
             size_t size = 0;
             la_int64_t offset = 0;
-
-            while (archive_read_data_block(ar.get(), &buf, &size, &offset) == ARCHIVE_OK) {
-                archive_write_data_block(disk.get(), buf, size, offset);
+            la_int64_t got = 0;
+            for (;;) {
+                int dr = archive_read_data_block(ar.get(), &buf, &size, &offset);
+                if (dr == ARCHIVE_EOF)
+                    break;
+                if (dr != ARCHIVE_OK) {
+                    throw ArchiveError("failed to read " + entry_path + ": " +
+                                       archive_error_string(ar.get()));
+                }
+                int wr = archive_write_data_block(disk.get(), buf, size, offset);
+                if (wr != ARCHIVE_OK) {
+                    throw ArchiveError("failed to write " + entry_path + ": " +
+                                       archive_error_string(disk.get()));
+                }
+                got += static_cast<la_int64_t>(size);
+            }
+            if (got != want) {
+                throw ArchiveError("short member " + entry_path + ": got " + std::to_string(got) +
+                                   " of " + std::to_string(want) + " bytes");
             }
         }
 
-        archive_write_finish_entry(disk.get());
+        int fr = archive_write_finish_entry(disk.get());
+        if (fr != ARCHIVE_OK) {
+            throw ArchiveError("failed to finish " + entry_path + ": " +
+                               archive_error_string(disk.get()));
+        }
         result.files.emplace_back(entry_path);
+    }
+    if (header_status != ARCHIVE_EOF) {
+        const char* why = archive_error_string(ar.get());
+        throw ArchiveError("archive " + archive_path.string() +
+                           " ended before EOF: " + (why ? why : "truncated"));
     }
 
     // A symlink extracted later can redirect an earlier one (`a -> b/../..`
@@ -300,6 +345,7 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
 
     SPDLOG_INFO("extracted {} files from {}", result.files.size(), archive_path.string());
 
+    committed = true;
     return result;
 }
 
