@@ -356,6 +356,21 @@ TEST_SUITE("build::bundled_ruby_env") {
         }
     };
 
+    TEST_CASE("a source build that installs nothing does not claim the pending keg") {
+        Scratch s(false);
+        auto tarball = make_source(s.tmp.path, "rbtool", "1.2");
+        write(s.tmp.path / "tap/Formula/rbtool.rb",
+              "class Rbtool < Formula\n  desc \"fixture\"\n  url \"file://" +
+                  tarball.string() + "\"\n  version \"1.2\"\n  sha256 \"" + hash_file(tarball) +
+                  "\"\n  def install\n  end\nend\n");
+        s.den("tap add test/rbtap --url " + (s.tmp.path / "tap").string());
+        s.den("set build.strict true");
+        const auto out = s.den("install -s test/rbtap/rbtool");
+        INFO(out);
+        CHECK(out.find("no keg") != std::string::npos);
+        CHECK_FALSE(fs::exists(s.prefix() / "Cellar/rbtool/1.2"));
+    }
+
     TEST_CASE("e2e: -s rebuilds a keg whose opt link was left behind") {
         // Removing a keg by hand leaves <prefix>/opt/<name> naming it. The
         // rebuild fills that keg itself; the opt guard must not take that

@@ -402,6 +402,16 @@ void allow_native_fallback(const fs::path& den_home, const std::string& name,
     receipt.fallback_reason = why;
 }
 
+bool keg_has_build_output(const fs::path& keg) {
+    std::error_code ec;
+    fs::directory_iterator it(keg, ec);
+    for (; !ec && it != fs::directory_iterator{}; it.increment(ec)) {
+        if (it->path().filename() != kPourIncompleteFilename)
+            return true;
+    }
+    return false;
+}
+
 fs::path build_from_source(const Config& config, const PackageIndex& idx,
                            const std::string& requested, const std::string& version) {
     // "user/repo/name" is looked up qualified and built into Cellar/<name>.
@@ -527,8 +537,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
             SPDLOG_INFO("bundled ruby build: {}", cmd);
             auto [ruby_rc, ruby_output] = run(cmd);
 
-            std::error_code dec;
-            const bool built = fs::is_directory(dest, dec) && !fs::is_empty(dest, dec);
+            const bool built = keg_has_build_output(dest);
             if (ruby_rc == 0 && ruby_output.find("status=ok") != std::string::npos && built) {
                 std::cout << "==> Built " << name << " " << version << "\n";
                 parse_ruby_build_inputs(ruby_output, receipt);
@@ -588,7 +597,8 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
             SPDLOG_INFO("ruby build: {}", cmd);
             auto [ruby_rc, ruby_output] = run(cmd);
 
-            if (ruby_rc == 0 && ruby_output.find("status=ok") != std::string::npos) {
+            if (ruby_rc == 0 && ruby_output.find("status=ok") != std::string::npos &&
+                keg_has_build_output(dest)) {
                 std::cout << "==> Built " << name << " " << version << " (via formula)\n";
                 parse_ruby_build_inputs(ruby_output, receipt);
                 return claim();
