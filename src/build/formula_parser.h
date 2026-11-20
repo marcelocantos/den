@@ -47,8 +47,12 @@ struct ParsedFormula {
     std::string source_sha256;
     std::vector<std::string> env_settings;   // "KEY=value" strings
     std::vector<std::string> build_commands; // shell commands to run
-    // depends_on groups. Empty until the parser recognises a declaration.
-    // Compared with Homebrew's published JSON by the dependency oracle.
+    // depends_on groups from the class body, in source order. The
+    // published macOS JSON includes on_* blocks other than on_linux /
+    // on_intel and other than :or_older, and excludes head, bottle,
+    // resource, patch, and method bodies. :no_linkage alone counts as
+    // runtime. An unrecognised form leaves these vectors unchanged for
+    // that line and downgrades complexity to Complex.
     std::vector<std::string> build_deps;
     std::vector<std::string> runtime_deps;
     std::vector<std::string> optional_deps;

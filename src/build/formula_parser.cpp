@@ -328,6 +328,288 @@ std::string detect_complexity_construct(const std::string& line) {
     return "";
 }
 
+// Homebrew's published macOS JSON is a class-body view of depends_on.
+// Walk the whole formula, not the install body: keep declarations in
+// on_* blocks (including :or_newer) and drop the ones inside head,
+// bottle, resource, patch, def, on_linux, on_intel, or :or_older.
+// A form this walk does not recognise records nothing and marks the
+// formula Complex, so a conditional or an unknown tag cannot pass as
+// a silent empty dependency.
+
+bool is_ascii_word(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+bool is_ident_start(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+}
+
+std::string trim_ws(std::string s) {
+    size_t begin = 0;
+    while (begin < s.size() && (s[begin] == ' ' || s[begin] == '\t' || s[begin] == '\r'))
+        ++begin;
+    size_t end = s.size();
+    while (end > begin && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r'))
+        --end;
+    return s.substr(begin, end - begin);
+}
+
+std::string strip_ruby_comment(const std::string& line) {
+    bool in_string = false;
+    std::string out;
+    out.reserve(line.size());
+    for (size_t i = 0; i < line.size(); ++i) {
+        char c = line[i];
+        if (c == '"' && (i == 0 || line[i - 1] != '\\')) {
+            in_string = !in_string;
+            out.push_back(c);
+        } else if (c == '#' && !in_string) {
+            if (i + 1 < line.size() && line[i + 1] == '{')
+                out.push_back(c);
+            else
+                break;
+        } else {
+            out.push_back(c);
+        }
+    }
+    return trim_ws(out);
+}
+
+bool starts_with_word(const std::string& line, const char* keyword) {
+    auto n = std::char_traits<char>::length(keyword);
+    if (line.size() < n || line.compare(0, n, keyword) != 0)
+        return false;
+    if (line.size() == n)
+        return true;
+    char c = line[n];
+    return c == ' ' || c == '\t' || c == '(' || c == ':';
+}
+
+bool contains_do_word(const std::string& line) {
+    for (size_t i = 0; i + 2 <= line.size(); ++i) {
+        if (line.compare(i, 2, "do") != 0)
+            continue;
+        bool left_bound = i == 0 || !is_ascii_word(line[i - 1]);
+        bool right_bound = i + 2 == line.size() || !is_ascii_word(line[i + 2]);
+        if (left_bound && right_bound)
+            return true;
+    }
+    return false;
+}
+
+std::string block_opener_kind(const std::string& line) {
+    if (line.starts_with("depends_on"))
+        return {};
+    for (const char* keyword :
+         {"def", "class", "module", "if", "unless", "while", "until", "case", "begin", "for"}) {
+        if (starts_with_word(line, keyword))
+            return keyword;
+    }
+    if (!contains_do_word(line))
+        return {};
+    if (!is_ident_start(line.empty() ? '\0' : line[0]))
+        return "do";
+    size_t end = 1;
+    while (end < line.size() && (is_ascii_word(line[end]) || line[end] == '@'))
+        ++end;
+    return line.substr(0, end);
+}
+
+bool frame_is_skipped(const std::string& kind, const std::string& opener) {
+    if (kind == "head" || kind == "bottle" || kind == "resource" || kind == "def" ||
+        kind == "patch" || kind == "on_linux" || kind == "on_intel")
+        return true;
+    return opener.find(":or_older") != std::string::npos;
+}
+
+bool is_dep_phase(const std::string& tag) {
+    return tag == "build" || tag == "test" || tag == "optional" || tag == "recommended";
+}
+
+std::vector<std::string>& dep_bucket(ParsedFormula& result, const std::string& phase) {
+    if (phase == "build")
+        return result.build_deps;
+    if (phase == "test")
+        return result.test_deps;
+    if (phase == "optional")
+        return result.optional_deps;
+    if (phase == "recommended")
+        return result.recommended_deps;
+    return result.runtime_deps;
+}
+
+void add_unique_dep(std::vector<std::string>& bucket, const std::string& name) {
+    for (const auto& existing : bucket) {
+        if (existing == name)
+            return;
+    }
+    bucket.push_back(name);
+}
+
+bool symbol_requirement(const std::string& rest) {
+    for (const char* symbol : {":macos", ":linux", ":arch"}) {
+        auto n = std::char_traits<char>::length(symbol);
+        if (rest.size() >= n && rest.compare(0, n, symbol) == 0 &&
+            (rest.size() == n || !is_ascii_word(rest[n])))
+            return true;
+    }
+    return false;
+}
+
+bool keyword_requirement(const std::string& rest) {
+    for (const char* keyword : {"macos", "xcode", "arch", "linux", "maximum_macos"}) {
+        auto n = std::char_traits<char>::length(keyword);
+        if (rest.size() < n || rest.compare(0, n, keyword) != 0)
+            continue;
+        size_t i = n;
+        while (i < rest.size() && (rest[i] == ' ' || rest[i] == '\t'))
+            ++i;
+        if (i < rest.size() && rest[i] == ':')
+            return true;
+    }
+    return false;
+}
+
+bool has_dep_modifier(const std::string& rest) {
+    for (const char* keyword : {" if ", " unless "}) {
+        auto pos = rest.find(keyword);
+        if (pos == std::string::npos)
+            continue;
+        int quotes = 0;
+        for (size_t i = 0; i < pos; ++i) {
+            if (rest[i] == '"')
+                ++quotes;
+        }
+        if (quotes % 2 == 0)
+            return true;
+    }
+    return false;
+}
+
+bool consume_arrow(std::string& tail) {
+    if (!tail.starts_with("=>"))
+        return true;
+    tail = trim_ws(tail.substr(2));
+    return true;
+}
+
+bool parse_single_tag(std::string tail, std::string& tag) {
+    consume_arrow(tail);
+    if (tail.empty() || tail[0] != ':')
+        return false;
+    size_t end = 1;
+    while (end < tail.size() && ((tail[end] >= 'a' && tail[end] <= 'z') || tail[end] == '_'))
+        ++end;
+    if (end == 1 || !trim_ws(tail.substr(end)).empty())
+        return false;
+    tag = tail.substr(1, end - 1);
+    return true;
+}
+
+bool parse_tag_list(std::string tail, std::vector<std::string>& tags) {
+    consume_arrow(tail);
+    if (tail.empty() || tail[0] != '[')
+        return false;
+    auto close = tail.rfind(']');
+    if (close == std::string::npos || !trim_ws(tail.substr(close + 1)).empty())
+        return false;
+    auto inner = tail.substr(1, close - 1);
+    for (size_t i = 0; i < inner.size(); ++i) {
+        if (inner[i] != ':')
+            continue;
+        size_t end = i + 1;
+        while (end < inner.size() &&
+               ((inner[end] >= 'a' && inner[end] <= 'z') || inner[end] == '_'))
+            ++end;
+        if (end > i + 1)
+            tags.push_back(inner.substr(i + 1, end - i - 1));
+        i = end;
+    }
+    return !tags.empty();
+}
+
+bool record_dep_tags(ParsedFormula& result, const std::string& name,
+                     const std::vector<std::string>& tags) {
+    std::vector<std::string> phases;
+    for (const auto& tag : tags) {
+        if (tag == "no_linkage")
+            continue;
+        if (!is_dep_phase(tag))
+            return false;
+        phases.push_back(tag);
+    }
+    if (phases.empty())
+        phases.push_back("runtime");
+    for (const auto& phase : phases)
+        add_unique_dep(dep_bucket(result, phase), name);
+    return true;
+}
+
+// Returns true when the line is an unrecognised depends_on in a block
+// the published JSON would have included.
+bool take_depends_line(const std::string& line, ParsedFormula& result) {
+    constexpr std::string_view kKeyword = "depends_on";
+    if (!line.starts_with(kKeyword))
+        return false;
+    auto rest = trim_ws(line.substr(kKeyword.size()));
+    if (symbol_requirement(rest) || keyword_requirement(rest))
+        return false;
+    if (has_dep_modifier(rest))
+        return true;
+    if (rest.empty() || rest[0] != '"')
+        return true;
+    auto close = rest.find('"', 1);
+    if (close == std::string::npos)
+        return true;
+    auto name = rest.substr(1, close - 1);
+    auto tail = trim_ws(rest.substr(close + 1));
+    if (tail.empty()) {
+        add_unique_dep(result.runtime_deps, name);
+        return false;
+    }
+    std::string tag;
+    if (parse_single_tag(tail, tag))
+        return !record_dep_tags(result, name, {tag});
+    std::vector<std::string> tags;
+    if (parse_tag_list(tail, tags))
+        return !record_dep_tags(result, name, tags);
+    return true;
+}
+
+void extract_dependencies(const std::string& source, ParsedFormula& result) {
+    struct Frame {
+        std::string kind;
+        std::string opener;
+    };
+    std::vector<Frame> stack;
+    int line_no = 0;
+    std::istringstream raw(source);
+    std::string raw_line;
+    while (std::getline(raw, raw_line)) {
+        ++line_no;
+        auto line = strip_ruby_comment(raw_line);
+        if (line.empty() || line.starts_with("#"))
+            continue;
+        if (line == "end" || line.starts_with("end ") || line.starts_with("end#")) {
+            if (!stack.empty())
+                stack.pop_back();
+            continue;
+        }
+        bool skip = false;
+        for (const auto& frame : stack) {
+            if (frame_is_skipped(frame.kind, frame.opener))
+                skip = true;
+        }
+        if (!skip && take_depends_line(line, result)) {
+            result.complexity_markers.push_back({"depends_on", line_no, line});
+            result.complexity = FormulaComplexity::Complex;
+        }
+        auto kind = block_opener_kind(line);
+        if (!kind.empty() && line.find(" end") == std::string::npos)
+            stack.push_back({kind, line});
+    }
+}
+
 } // namespace
 
 const char* to_string(FormulaComplexity c) {
@@ -348,6 +630,12 @@ ParsedFormula parse_formula(const std::string& brew_cat_output, const std::strin
     // Optimistic default: downgraded to Complex on any unhandled construct,
     // or left as Unsupported if the formula has no install body at all.
     result.complexity = FormulaComplexity::Simple;
+    // Class-body depends_on are independent of the install body. Collect
+    // them first so a formula with no install method still reports the
+    // dependencies the published JSON lists. An unrecognised form sets
+    // Complex here; a missing install body overwrites that with
+    // Unsupported below.
+    extract_dependencies(brew_cat_output, result);
     std::string lib = prefix + "/lib";
 
     // Extract source URL and SHA256.
