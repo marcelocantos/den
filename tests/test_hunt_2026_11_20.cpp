@@ -146,6 +146,7 @@ TEST_CASE("extract_archive rejects a ustar member that ends early") {
     CHECK_THROWS_AS(extract_archive(truncated, dest), ArchiveError);
     CHECK_FALSE(fs::exists(dest / "payload"));
 }
+
 TEST_CASE("extract_archive accepts a complete gzip of the same member") {
     Tmp tmp("den-hunt-gz-");
     const std::string payload(20000, 'A');
@@ -155,6 +156,7 @@ TEST_CASE("extract_archive accepts a complete gzip of the same member") {
     CHECK(result.files.size() == 1);
     CHECK(slurp(dest / "payload") == payload);
 }
+
 TEST_CASE("install_update_tarball does not replace the binary from a short extract") {
     Tmp tmp("den-hunt-su-");
     const std::string payload(20000, 'A');
@@ -166,6 +168,7 @@ TEST_CASE("install_update_tarball does not replace the binary from a short extra
     CHECK_THROWS_AS(install_update_tarball(truncated, exe, false), UserError);
     CHECK(slurp(exe) == original);
 }
+
 TEST_CASE("relocate_ruby keeps bytes around a shorter prefix") {
     const std::string original = "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2";
     const std::string trailer = "TRAILER-SHOULD-SURVIVE-1234567890";
@@ -191,6 +194,7 @@ TEST_CASE("relocate_ruby keeps bytes around a shorter prefix") {
     CHECK(after.find(head) == 0);
     CHECK(after.find('\0') != std::string::npos);
 }
+
 TEST_CASE("relocate_ruby fails closed when the new prefix is longer") {
     const std::string original = "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2";
     fs::path ruby_dir = fs::path("/tmp") / std::string(80, 'L');
@@ -207,6 +211,7 @@ TEST_CASE("relocate_ruby fails closed when the new prefix is longer") {
     CHECK_THROWS_AS(relocate_ruby(ruby_dir, original), Error);
     CHECK(slurp(bin) == original);
 }
+
 TEST_CASE("tap_add does not replace an unreadable config.json with defaults") {
     Tmp tmp("den-hunt-cfg-");
     const std::string bad = "{ \"trust\": { \"unattended\": \"refuse\" ";
@@ -221,6 +226,7 @@ TEST_CASE("tap_add does not replace an unreadable config.json with defaults") {
     CHECK(after.find("warn") == std::string::npos);
     CHECK(after == bad);
 }
+
 TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") {
     Tmp tmp("den-hunt-trust-");
     Config cfg;
@@ -248,6 +254,7 @@ TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") 
     CHECK(after.find("\"refused\"") != std::string::npos);
     CHECK(after.find("\"accepted\"") == std::string::npos);
 }
+
 TEST_CASE("a keg marked unfinished is poured again instead of linked as installed") {
     Tmp tmp("den-hunt-keg-");
     auto prefix = tmp.path / "prefix";
@@ -288,6 +295,7 @@ TEST_CASE("a keg marked unfinished is poured again instead of linked as installe
     CHECK_FALSE(fs::exists(store / "hello" / "1.0" / ".den-pour-incomplete"));
     CHECK(is_installed(store, "hello", "1.0"));
 }
+
 TEST_CASE("a receipt-less cellar directory is not treated as an unfinished den pour") {
     Tmp tmp("den-hunt-legacy-");
     auto store = tmp.path / "Cellar";
@@ -305,6 +313,7 @@ TEST_CASE("a receipt-less cellar directory is not treated as an unfinished den p
     CHECK(slurp(keg_file) == "prefix=@@HOMEBREW_PREFIX@@\n");
     CHECK(is_installed(store, "hello", "1.0"));
 }
+
 TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
     Tmp tmp("den-hunt-inuse-");
     auto keg_file = tmp.path / "Cellar" / "pkg" / "1.0" / "bin" / "tool";
@@ -337,6 +346,52 @@ TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
     REQUIRE(pass.deferred.size() == 1);
     CHECK(pass.deferred[0].reason == "in-use check did not run");
 }
+
+TEST_CASE("stop_service kills the service child when the supervisor cannot forward the signal") {
+    Tmp tmp("den-hunt-stop-");
+    Config cfg;
+    cfg.den_home = tmp.path;
+    ServiceSpec spec;
+    spec.name = "reprosleep";
+    spec.argv = {"/bin/sleep", "300"};
+    spec.restart = RestartPolicy::Never;
+    REQUIRE(start_service(cfg, spec));
+    auto sup_path = tmp.path / "services" / "reprosleep" / "sup.pid";
+    auto svc_path = tmp.path / "services" / "reprosleep" / "pid";
+    for (int i = 0; i < 100 && slurp(svc_path).empty(); ++i)
+        ::usleep(20000);
+    auto sup = slurp(sup_path);
+    auto svc = slurp(svc_path);
+    REQUIRE_FALSE(sup.empty());
+    REQUIRE_FALSE(svc.empty());
+    pid_t sup_pid = std::stoi(sup);
+    pid_t svc_pid = std::stoi(svc);
+    PidReaper sup_reap{sup_pid};
+    PidReaper svc_reap{svc_pid};
+    REQUIRE(::kill(sup_pid, SIGSTOP) == 0);
+    bool stopped = stop_service(cfg, spec.name, 1);
+    CHECK(stopped);
+    CHECK(::kill(svc_pid, 0) != 0);
+    if (::kill(svc_pid, 0) != 0)
+        svc_reap.pid = -1;
+    if (::kill(sup_pid, 0) != 0)
+        sup_reap.pid = -1;
+    else
+        ::kill(sup_pid, SIGCONT);
+}
+
+TEST_CASE("stop_service does not signal a pid that is not holding the supervisor lock") {
+    Tmp tmp("den-hunt-plant-");
+    pid_t sleeper = reparented_sleep();
+    PidReaper reap{sleeper};
+    Config cfg;
+    cfg.den_home = tmp.path;
+    write_bytes(tmp.path / "services" / "planted" / "sup.pid", std::to_string(sleeper) + "\n");
+    bool stopped = stop_service(cfg, "planted", 2);
+    CHECK(::kill(sleeper, 0) == 0);
+    (void)stopped;
+}
+
 TEST_CASE("write_daemon_state leaves the previous file when the new write is short") {
     Tmp tmp("den-hunt-state-");
     DaemonState good;
@@ -371,6 +426,7 @@ TEST_CASE("write_daemon_state leaves the previous file when the new write is sho
     REQUIRE(reread.errors.size() == 1);
     CHECK(reread.errors[0] == std::string(4000, 'G'));
 }
+
 TEST_CASE("read_daemon_state records an unparseable state file") {
     Tmp tmp("den-hunt-state-bad-");
     write_bytes(tmp.path / "daemon_state.json", "{ \"errors\": ");
