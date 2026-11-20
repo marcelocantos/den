@@ -6,5 +6,12 @@
     "make check",
     "make install"
   ],
-  "env_settings": []
+  "env_settings": [],
+  "dependencies": {
+    "build": [],
+    "runtime": [],
+    "optional": [],
+    "recommended": [],
+    "test": []
+  }
 }
