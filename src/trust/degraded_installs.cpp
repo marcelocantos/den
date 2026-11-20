@@ -3,6 +3,7 @@
 
 #include "degraded_installs.h"
 
+#include "../core/file_lock.h"
 #include "../core/local_time.h"
 
 #include <nlohmann/json.hpp>
@@ -24,6 +25,12 @@ constexpr int kSchemaVersion = 1;
 
 std::string key_of(const std::string& name, const std::string& version) {
     return name + "@" + version;
+}
+
+fs::path ledger_lock_path(fs::path ledger) {
+    // Lock a sibling: the ledger inode is replaced by each successful write.
+    ledger += ".lock";
+    return ledger;
 }
 
 // Read the ledger. Missing → empty document. Unreadable → nullopt + error.
@@ -53,11 +60,6 @@ std::optional<nlohmann::json> read_ledger(const fs::path& path, std::string& err
 
 bool write_ledger(const fs::path& path, const nlohmann::json& j) {
     std::error_code ec;
-    fs::create_directories(path.parent_path(), ec);
-    if (ec) {
-        SPDLOG_WARN("cannot create {}: {}", path.parent_path().string(), ec.message());
-        return false;
-    }
     auto tmp = path;
     tmp += ".tmp." + std::to_string(::getpid());
     {
@@ -134,6 +136,8 @@ fs::path degraded_installs_path(const Config& config) {
 void record_degraded_install(const Config& config, const DegradedInstall& install) {
     try {
         auto path = degraded_installs_path(config);
+        fs::create_directories(path.parent_path());
+        detail::FileLock lock(ledger_lock_path(path));
         auto j = load_for_update(path);
         auto now = now_epoch();
         j["installs"][key_of(install.name, install.version)] = {
@@ -151,6 +155,8 @@ void record_degraded_install(const Config& config, const DegradedInstall& instal
 void record_refused_install(const Config& config, const DegradedInstall& install) {
     try {
         auto path = degraded_installs_path(config);
+        fs::create_directories(path.parent_path());
+        detail::FileLock lock(ledger_lock_path(path));
         auto j = load_for_update(path);
         auto key = key_of(install.name, install.version);
         auto& installs = j["installs"];
@@ -186,6 +192,16 @@ void record_refused_install(const Config& config, const DegradedInstall& install
 bool accept_refused_install(const Config& config, const std::string& name,
                             const std::string& version) {
     auto path = degraded_installs_path(config);
+    std::error_code ec;
+    if (!fs::exists(path.parent_path(), ec) && !ec)
+        return false;
+    std::optional<detail::FileLock> lock;
+    try {
+        lock.emplace(ledger_lock_path(path));
+    } catch (const InternalError& e) {
+        SPDLOG_WARN("cannot update trust ledger: {}", e.what());
+        return false;
+    }
     std::string error;
     auto j = read_ledger(path, error);
     if (!j) {
@@ -222,9 +238,10 @@ void clear_degraded_install(const Config& config, const std::string& name,
     try {
         auto path = degraded_installs_path(config);
         std::error_code ec;
-        if (!fs::exists(path, ec)) {
+        if (!fs::exists(path.parent_path(), ec)) {
             return;
         }
+        detail::FileLock lock(ledger_lock_path(path));
         auto j = load_for_update(path);
         if (j["installs"].erase(key_of(name, version)) > 0) {
             write_ledger(path, j);
@@ -239,9 +256,10 @@ void clear_refused_install(const Config& config, const std::string& name,
     try {
         auto path = degraded_installs_path(config);
         std::error_code ec;
-        if (!fs::exists(path, ec)) {
+        if (!fs::exists(path.parent_path(), ec)) {
             return;
         }
+        detail::FileLock lock(ledger_lock_path(path));
         auto j = load_for_update(path);
         auto key = key_of(name, version);
         auto& installs = j["installs"];
