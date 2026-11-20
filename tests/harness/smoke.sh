@@ -622,7 +622,7 @@ _provider_step() {
         skip "${_ps_step}" "${_ps_tool} not on PATH — ${_ps_provider} provider unavailable"
         return
     fi
-    if ! net_ok; then
+    if [ "${_ps_provider}" != "go" ] && ! net_ok; then
         skip "${_ps_step}" "no network — cannot fetch ${_ps_pkg} via ${_ps_provider}"
         return
     fi
