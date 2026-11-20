@@ -601,6 +601,36 @@ TEST_SUITE("cask::upgrade_safety") {
         }
     }
 
+    TEST_CASE("a cask swap cannot overwrite another cask's rollback backup") {
+        UpgradeEnv env;
+        // The old key concatenates demo/nightly-2 and demo-nightly/2 identically.
+        const auto other_backup = env.cfg.appdir / ".den-backup-demo-nightly-2" / "Demo.app";
+        write_file(other_backup / "Contents" / "VERSION", "other backup\n");
+        auto zip = make_versioned_zip(env.tmp.path / "nightly", "nightly");
+        auto pkg = make_zip_cask("demo-nightly", "2", zip, "Demo.app", "democtl");
+        setenv("DEN_CASK_FAULT", "swap", 1);
+        CHECK_THROWS_WITH_AS(install_cask(env.cfg, pkg), doctest::Contains("injected cask fault"),
+                             Error);
+        unsetenv("DEN_CASK_FAULT");
+        CHECK(read_marker(other_backup) == "other backup");
+        CHECK(read_marker(env.app()) == "v1");
+        CHECK(installed_cask_version(env.cfg, "demo") == "1.0");
+    }
+
+    TEST_CASE("a failed swap restores an app from the legacy rollback key") {
+        UpgradeEnv env;
+        const auto backup = env.cfg.appdir / ".den-backup-demo-2.0" / "Demo.app";
+        fs::create_directories(backup.parent_path());
+        fs::rename(env.app(), backup);
+        auto zip = make_versioned_zip(env.tmp.path / "v2", "v2");
+        auto pkg = make_zip_cask("demo", "2.0", zip, "Demo.app", "democtl");
+        setenv("DEN_CASK_FAULT", "swap", 1);
+        CHECK_THROWS_WITH_AS(install_cask(env.cfg, pkg), doctest::Contains("injected cask fault"),
+                             Error);
+        unsetenv("DEN_CASK_FAULT");
+        env.check_v1_intact();
+    }
+
     TEST_CASE("upgrade refused by a foreign app leaves everything intact") {
         UpgradeEnv env;
         // v2 adds a second app whose name collides with a foreign app.
