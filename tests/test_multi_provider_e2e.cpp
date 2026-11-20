@@ -312,6 +312,60 @@ TEST_SUITE("multi_provider::go") {
         }
         CHECK(fs::exists(tmp.path / "providers" / "go" / "gofumpt"));
     }
+
+    // 🎯T77 — full module paths, with and without an @version suffix.
+    // Uses a temp DEN_HOME (and the harness's isolated Homebrew prefix).
+    // Never touches ~/go or the machine Homebrew prefix.
+    TEST_CASE("module path @version installs and materialises into env bin") {
+        if (!have_tool("go")) {
+            MESSAGE("skipping: go toolchain not available");
+            return;
+        }
+        TempDir tmp;
+        const char* spec = "mvdan.cc/gofumpt@v0.7.0";
+        auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
+        REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
+        CHECK(out.find("invalid package name") == std::string::npos);
+        bool materialised = false;
+        std::error_code ec;
+        auto envs = tmp.path / "envs";
+        if (fs::exists(envs, ec)) {
+            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
+                if (entry.path().filename() == "gofumpt" && entry.is_symlink(ec)) {
+                    materialised = true;
+                }
+            }
+        }
+        CHECK_MESSAGE(materialised, "gofumpt was not linked into env bin/:\n" << out);
+        CHECK(fs::exists(tmp.path / "providers" / "go" / "mvdan.cc" / "gofumpt"));
+        auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
+        CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
+    }
+
+    TEST_CASE("module path without version installs and materialises into env bin") {
+        if (!have_tool("go")) {
+            MESSAGE("skipping: go toolchain not available");
+            return;
+        }
+        TempDir tmp;
+        const char* spec = "golang.org/x/tools/cmd/stringer";
+        auto [rc, out] = run_den(std::string("install --provider go ") + spec, tmp.path);
+        REQUIRE_MESSAGE(rc == 0, "install failed:\n" << out);
+        CHECK(out.find("invalid package name") == std::string::npos);
+        bool materialised = false;
+        std::error_code ec;
+        auto envs = tmp.path / "envs";
+        if (fs::exists(envs, ec)) {
+            for (const auto& entry : fs::recursive_directory_iterator(envs, ec)) {
+                if (entry.path().filename() == "stringer" && entry.is_symlink(ec)) {
+                    materialised = true;
+                }
+            }
+        }
+        CHECK_MESSAGE(materialised, "stringer was not linked into env bin/:\n" << out);
+        auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
+        CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
+    }
 }
 
 // ---------------------------------------------------------------------------
