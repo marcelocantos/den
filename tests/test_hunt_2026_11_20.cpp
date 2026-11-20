@@ -415,7 +415,7 @@ TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
         std::string saved;
         ~RestorePath() { ::setenv("PATH", saved.c_str(), 1); }
     } restore{saved};
-    REQUIRE(::setenv("PATH", "/usr/bin:/bin", 1) == 0);
+    REQUIRE(::setenv("PATH", tmp.path.c_str(), 1) == 0);
 
     auto blind = files_in_use_under(tmp.path / "Cellar" / "pkg" / "1.0");
     DaemonState state;
@@ -428,6 +428,17 @@ TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
     CHECK(pass.applied.empty());
     REQUIRE(pass.deferred.size() == 1);
     CHECK(pass.deferred[0].reason == "in-use check did not run");
+}
+#endif
+
+TEST_CASE("in-use check is unknown when a keg subtree is unreadable") {
+    Tmp tmp("den-hunt-inuse-tree-");
+    auto blocked = tmp.path / "keg" / "private";
+    write_bytes(blocked / "tool", "tool");
+    fs::permissions(blocked, fs::perms::none);
+    auto probe = files_in_use_under(blocked.parent_path()).probe;
+    fs::permissions(blocked, fs::perms::owner_all);
+    CHECK(probe == InUseProbe::Unknown);
 }
 
 TEST_CASE("stop_service kills the service child when the supervisor cannot forward the signal") {
