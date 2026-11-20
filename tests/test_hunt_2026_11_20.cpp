@@ -69,7 +69,7 @@ void write_bytes(const fs::path& p, const std::string& body) {
 
 /// One regular member. gzip false writes an uncompressed ustar.
 fs::path write_member(const fs::path& out, const std::string& name, const std::string& body,
-                      bool gzip) {
+                      bool gzip, bool sparse = false) {
     struct archive* a = archive_write_new();
     if (gzip)
         archive_write_add_filter_gzip(a);
@@ -80,6 +80,8 @@ fs::path write_member(const fs::path& out, const std::string& name, const std::s
     archive_entry_set_filetype(ae, AE_IFREG);
     archive_entry_set_perm(ae, 0644);
     archive_entry_set_size(ae, static_cast<la_int64_t>(body.size()));
+    if (sparse)
+        archive_entry_sparse_add_entry(ae, body.size() - 1, 1);
     REQUIRE(archive_write_header(a, ae) == ARCHIVE_OK);
     REQUIRE(archive_write_data(a, body.data(), body.size()) == static_cast<la_ssize_t>(body.size()));
     archive_entry_free(ae);
@@ -155,6 +157,34 @@ TEST_CASE("extract_archive accepts a complete gzip of the same member") {
     auto result = extract_archive(full, dest);
     CHECK(result.files.size() == 1);
     CHECK(slurp(dest / "payload") == payload);
+}
+
+TEST_CASE("failed archive extraction preserves files already in the destination") {
+    Tmp tmp("den-hunt-ar-existing-");
+    auto full = write_member(tmp.path / "full.tar", "payload", std::string(20000, 'A'), false);
+    auto truncated = truncate_to(full, tmp.path / "cut.tar", 15360);
+    auto dest = tmp.path / "out";
+    write_bytes(dest / "existing", "keep this file");
+    CHECK_THROWS_AS(extract_archive(truncated, dest), ArchiveError);
+    CHECK(slurp(dest / "existing") == "keep this file");
+}
+
+TEST_CASE("extract_archive extracts sparse files with leading holes") {
+    Tmp tmp("den-hunt-ar-sparse-");
+    auto payload = std::string(20000, '\0') + "A";
+    auto archive = write_member(tmp.path / "sparse.tar", "payload", payload, false, true);
+    auto dest = tmp.path / "out";
+    CHECK_NOTHROW(extract_archive(archive, dest));
+    CHECK(slurp(dest / "payload") == payload);
+}
+
+TEST_CASE("extract_archive refuses a file over a nonempty directory") {
+    Tmp tmp("den-hunt-ar-collision-");
+    auto archive = write_member(tmp.path / "full.tar.gz", "payload", "file", true);
+    auto dest = tmp.path / "out";
+    write_bytes(dest / "payload" / "existing", "keep this file");
+    CHECK_THROWS_AS(extract_archive(archive, dest), ArchiveError);
+    CHECK(slurp(dest / "payload" / "existing") == "keep this file");
 }
 
 TEST_CASE("install_update_tarball does not replace the binary from a short extract") {
