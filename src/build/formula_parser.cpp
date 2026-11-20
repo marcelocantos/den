@@ -548,6 +548,8 @@ bool record_dep_tags(ParsedFormula& result, const std::string& name,
         phases.push_back("runtime");
     for (const auto& phase : phases)
         add_unique_dep(dep_bucket(result, phase), name);
+    if (std::ranges::find(tags, "no_linkage") != tags.end())
+        add_unique_dep(result.no_linkage_deps, name);
     return true;
 }
 

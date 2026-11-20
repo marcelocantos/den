@@ -67,6 +67,7 @@ struct ParsedFormula {
     std::vector<std::string> optional_deps;
     std::vector<std::string> recommended_deps;
     std::vector<std::string> test_deps;
+    std::vector<std::string> no_linkage_deps;
     std::vector<MacOSProvidedDependency> uses_from_macos;
 };
 

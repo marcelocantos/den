@@ -161,12 +161,11 @@ TEST_SUITE("formula_dependency_oracle") {
                       std::pair{"dependencies", &actual.runtime_deps},
                       std::pair{"optional_dependencies", &actual.optional_deps},
                       std::pair{"recommended_dependencies", &actual.recommended_deps},
-                      std::pair{"test_dependencies", &actual.test_deps}}) {
+                      std::pair{"test_dependencies", &actual.test_deps},
+                      std::pair{"no_linkage_dependencies", &actual.no_linkage_deps}}) {
                     if (!equal_phase(*group, field(key)))
                         differences.emplace_back(key);
                 }
-                if (!field("no_linkage_dependencies").empty())
-                    differences.emplace_back("no_linkage_dependencies");
                 if (!equal_macos_deps(actual.uses_from_macos, field("uses_from_macos"),
                                       field("uses_from_macos_bounds")))
                     differences.emplace_back("uses_from_macos");
