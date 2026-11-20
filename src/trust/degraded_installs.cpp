@@ -51,29 +51,36 @@ std::optional<nlohmann::json> read_ledger(const fs::path& path, std::string& err
     }
 }
 
-void write_ledger(const fs::path& path, const nlohmann::json& j) {
+bool write_ledger(const fs::path& path, const nlohmann::json& j) {
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
+    if (ec) {
+        SPDLOG_WARN("cannot create {}: {}", path.parent_path().string(), ec.message());
+        return false;
+    }
     auto tmp = path;
     tmp += ".tmp." + std::to_string(::getpid());
     {
         std::ofstream out(tmp, std::ios::trunc);
         if (!out) {
             SPDLOG_WARN("cannot write degraded-install ledger {}", tmp.string());
-            return;
+            return false;
         }
         out << j.dump(2) << "\n";
+        out.flush();
         if (!out) {
             SPDLOG_WARN("cannot write degraded-install ledger {}", tmp.string());
             fs::remove(tmp, ec);
-            return;
+            return false;
         }
     }
     fs::rename(tmp, path, ec);
     if (ec) {
         SPDLOG_WARN("cannot update degraded-install ledger {}: {}", path.string(), ec.message());
         fs::remove(tmp, ec);
+        return false;
     }
+    return true;
 }
 
 // Load for modification. A corrupt ledger is moved aside (kept for
@@ -192,8 +199,9 @@ bool accept_refused_install(const Config& config, const std::string& name,
     }
     installs[key]["state"] = "accepted";
     installs[key]["accepted_at"] = now_epoch();
-    write_ledger(path, *j);
-    return true;
+    // True only when the accepted state is the bytes on disk. A logged
+    // write failure used to return true and leave the entry refused.
+    return write_ledger(path, *j);
 }
 
 bool is_install_accepted(const Config& config, const std::string& name,
