@@ -337,7 +337,7 @@ TEST_SUITE("multi_provider::go") {
             }
         }
         CHECK_MESSAGE(materialised, "gofumpt was not linked into env bin/:\n" << out);
-        CHECK(fs::exists(tmp.path / "providers" / "go" / "mvdan.cc" / "gofumpt"));
+        CHECK(fs::exists(tmp.path / "providers" / "go" / "mvdan.cc" / "gofumpt@v0.7.0"));
         auto [urc, uout] = run_den(std::string("uninstall --provider go ") + spec, tmp.path);
         CHECK_MESSAGE(urc == 0, "uninstall failed:\n" << uout);
         bool still_linked = false;

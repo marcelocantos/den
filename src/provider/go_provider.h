@@ -15,8 +15,9 @@ namespace den {
 ///
 /// Naming: a name containing `/` (a module path such as
 /// `mvdan.cc/gofumpt` or `honnef.co/go/tools/cmd/staticcheck@latest`) is
-/// installed as that module. A trailing `@version` is the `go install`
-/// version, not part of the stored name. A bare name is resolved through a
+/// installed as that module. A trailing `@version` selects the version
+/// passed to `go install` and keeps separate requests independently stored.
+/// A bare name is resolved through a
 /// small table of well-known Go tools. `GOPATH`/`GOMODCACHE` are redirected
 /// into den's cache so installs never touch `~/go`.
 ///

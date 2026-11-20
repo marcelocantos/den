@@ -132,14 +132,14 @@ bool is_valid_package_name(const std::string& name) {
     return true;
 }
 
-/// Join `parent` / `name` and refuse a name that climbs out of `parent`.
-fs::path package_name_path(const fs::path& parent, const std::string& name) {
-    auto target = (parent / name).lexically_normal();
-    auto rel = target.lexically_relative(parent.lexically_normal());
-    if (rel.empty() || rel.begin()->string() == "..") {
+std::string package_storage_name(const std::string& name) {
+    if (!is_valid_package_name(name))
         throw UserError("invalid package name: " + name);
-    }
-    return target;
+    // End a qualified key in a component that cannot also be a module
+    // path segment. The optional @version already provides that boundary.
+    if (name.contains('/') && !name.contains('@'))
+        return name + "@";
+    return name;
 }
 
 uint32_t link_package(const fs::path& pkg_path, const fs::path& env_dir, const std::string& name,
@@ -163,7 +163,7 @@ uint32_t link_package(const fs::path& pkg_path, const fs::path& env_dir, const s
     // Create opt/<name> symlink. A module path nests under opt/.
     auto opt_dir = env_dir / "opt";
     fs::create_directories(opt_dir);
-    auto opt_link = package_name_path(opt_dir, name);
+    auto opt_link = opt_dir / package_storage_name(name);
     fs::create_directories(opt_link.parent_path());
     std::error_code ec;
     if (fs::exists(opt_link, ec)) {
@@ -195,7 +195,7 @@ uint32_t unlink_package(const fs::path& pkg_path, const fs::path& env_dir, const
     }
 
     // Remove opt/<name> symlink. Module paths are nested under opt/.
-    auto opt_link = package_name_path(env_dir / "opt", name);
+    auto opt_link = env_dir / "opt" / package_storage_name(name);
     std::error_code ec;
     if (fs::is_symlink(opt_link, ec)) {
         fs::remove(opt_link, ec);
@@ -205,7 +205,7 @@ uint32_t unlink_package(const fs::path& pkg_path, const fs::path& env_dir, const
     }
 
     // Remove linked version record. Module paths are nested files.
-    auto linked_file = package_name_path(env_dir / ".den" / "linked", name);
+    auto linked_file = env_dir / ".den" / "linked" / package_storage_name(name);
     if (fs::exists(linked_file, ec)) {
         fs::remove(linked_file, ec);
     }
@@ -223,7 +223,7 @@ void record_linked_version(const fs::path& env_dir, const std::string& name,
     auto linked_dir = env_dir / ".den" / "linked";
     fs::create_directories(linked_dir);
 
-    auto path = package_name_path(linked_dir, name);
+    auto path = linked_dir / package_storage_name(name);
     fs::create_directories(path.parent_path());
     std::ofstream out(path, std::ios::trunc);
     if (!out) {
@@ -236,7 +236,7 @@ std::optional<std::string> linked_version(const fs::path& env_dir, const std::st
     if (!is_valid_package_name(name)) {
         return std::nullopt;
     }
-    auto path = package_name_path(env_dir / ".den" / "linked", name);
+    auto path = env_dir / ".den" / "linked" / package_storage_name(name);
     std::ifstream in(path);
     if (!in) {
         return std::nullopt;

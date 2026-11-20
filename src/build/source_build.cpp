@@ -209,7 +209,7 @@ BuildRecipe extract_build_recipe(const PackageIndex& idx, const std::string& nam
 fs::path build_from_source(const Config& config, const PackageIndex& idx, const std::string& name,
                            const std::string& version) {
     // Validate before any store path, shell, or brew fallback uses the name.
-    if (!is_valid_package_name(name)) {
+    if (name.contains('/') || !is_valid_package_name(name)) {
         throw UserError("invalid package name: " + name);
     }
 

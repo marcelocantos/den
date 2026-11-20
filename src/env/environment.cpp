@@ -102,7 +102,7 @@ compute_versioned_skips(const std::map<std::string, std::string>& homebrew_resol
 uint32_t remove_symlinks_with_prefix(const fs::path& dir, const std::string& prefix) {
     uint32_t count = 0;
     std::error_code ec;
-    if (!fs::is_directory(dir, ec)) {
+    if (prefix.empty() || fs::symlink_status(dir, ec).type() != fs::file_type::directory) {
         return count;
     }
     for (const auto& entry : fs::directory_iterator(dir, ec)) {
@@ -123,9 +123,6 @@ uint32_t remove_symlinks_with_prefix(const fs::path& dir, const std::string& pre
         }
         if (entry.is_directory(ec)) {
             count += remove_symlinks_with_prefix(entry.path(), prefix);
-            if (fs::is_empty(entry.path(), ec) && !ec) {
-                fs::remove(entry.path(), ec);
-            }
         }
     }
     return count;
@@ -249,19 +246,20 @@ uint32_t materialise(const fs::path& den_home, const fs::path& store, const std:
     auto linked_dir = dir / ".den" / "linked";
     std::error_code scan_ec;
     if (fs::is_directory(linked_dir, scan_ec)) {
-        // Module paths are stored as nested files (honnef.co/go/.../staticcheck),
+        // Module paths are stored as nested files (honnef.co/go/.../staticcheck@),
         // so a one-level scan would miss them and leave env bin/ symlinks behind.
         std::vector<std::string> linked_names;
         std::function<void(const fs::path&)> walk_linked = [&](const fs::path& current) {
             for (const auto& entry : fs::directory_iterator(current, scan_ec)) {
-                if (entry.is_directory(scan_ec)) {
+                auto kind = entry.symlink_status(scan_ec).type();
+                if (kind == fs::file_type::directory) {
                     walk_linked(entry.path());
-                } else if (entry.is_regular_file(scan_ec)) {
-                    auto rel = fs::relative(entry.path(), linked_dir, scan_ec);
-                    if (!scan_ec) {
-                        linked_names.push_back(rel.generic_string());
-                    }
-                    scan_ec.clear();
+                } else if (kind == fs::file_type::regular) {
+                    auto name = entry.path().lexically_relative(linked_dir).generic_string();
+                    if (name.contains('/') && name.ends_with('@'))
+                        name.pop_back();
+                    if (is_valid_package_name(name))
+                        linked_names.push_back(std::move(name));
                 }
             }
         };
@@ -305,15 +303,18 @@ uint32_t materialise(const fs::path& den_home, const fs::path& store, const std:
                         continue;
                     }
                     auto prefix = prov->package_root(cfg, pkg_name, *stale_version).string();
-                    auto removed = remove_symlinks_with_prefix(dir, prefix);
+                    uint32_t removed = 0;
+                    for (const auto* subdir : {"bin", "sbin", "opt", "lib", "include", "share"})
+                        removed += remove_symlinks_with_prefix(dir / subdir, prefix);
                     if (removed) {
                         SPDLOG_INFO("removed {} dangling symlink(s) for '{}'", removed, pkg_name);
                     }
                 }
                 auto cellar_prefix = (store / pkg_name).string();
-                remove_symlinks_with_prefix(dir, cellar_prefix);
+                for (const auto* subdir : {"bin", "sbin", "opt", "lib", "include", "share"})
+                    remove_symlinks_with_prefix(dir / subdir, cellar_prefix);
                 std::error_code rm_ec;
-                fs::remove(linked_dir / pkg_name, rm_ec);
+                fs::remove(linked_dir / package_storage_name(pkg_name), rm_ec);
                 SPDLOG_INFO("cleared stale linked-version record for '{}' (store entry gone)",
                             pkg_name);
             }

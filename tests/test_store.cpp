@@ -248,6 +248,23 @@ TEST_SUITE("link::link_package") {
         CHECK(*linked == "v0.7.0");
     }
 
+    TEST_CASE("a module key can also be the prefix of another module key") {
+        TmpDir tmp;
+        const auto env = tmp.path / "env";
+        const auto parent = tmp.path / "parent";
+        const auto child = tmp.path / "child";
+        fs::create_directories(parent);
+        fs::create_directories(child);
+
+        REQUIRE(link_package(parent, env, "example.org/tool", {}) == 1);
+        REQUIRE(link_package(child, env, "example.org/tool/cmd", {}) == 1);
+        record_linked_version(env, "example.org/tool", "v1.0.0");
+        record_linked_version(env, "example.org/tool/cmd", "v2.0.0");
+        CHECK(linked_version(env, "example.org/tool") == "v1.0.0");
+        CHECK(linked_version(env, "example.org/tool/cmd") == "v2.0.0");
+        CHECK(fs::is_empty(parent));
+    }
+
     TEST_CASE("handles nested directories in share") {
         TmpDir tmp;
         auto pkg = tmp.path / "store" / "mypkg" / "1.0";

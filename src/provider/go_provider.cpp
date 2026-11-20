@@ -5,6 +5,7 @@
 
 #include "../core/config.h"
 #include "../core/error.h"
+#include "../store/link.h"
 #include "exec.h"
 
 #include <cctype>
@@ -118,14 +119,6 @@ std::optional<GoSpec> parse_go_spec(std::string_view name) {
     return GoSpec{std::string(path), std::string(version)};
 }
 
-// On-disk key is the module path or alias, never the @version suffix.
-std::string storage_name(std::string_view name) {
-    if (auto spec = parse_go_spec(name)) {
-        return spec->path;
-    }
-    return std::string(name);
-}
-
 // Map the user-typed name to the module path go install understands.
 std::string resolve_module_path(std::string_view name) {
     if (name.find('/') != std::string_view::npos) {
@@ -206,9 +199,10 @@ InstallResult GoProvider::install(const Config& config, std::string_view name,
     auto slash = module_path.find_last_of('/');
     std::string binary = slash == std::string::npos ? module_path : module_path.substr(slash + 1);
 
-    // Disk layout follows the module path (or bare alias), not the @version
-    // token. Slashes are real directories: providers/go/mvdan.cc/gofumpt/<ver>.
-    auto staging = provider_root(config) / spec->path / ".staging";
+    // Preserve the requested spec as the on-disk identity. Different
+    // manifest entries for the same module can resolve to different versions.
+    const auto key = package_storage_name(std::string(name));
+    auto staging = provider_root(config) / key / ".staging";
     auto staging_bin = staging / "bin";
     std::error_code ec;
     fs::remove_all(staging, ec);
@@ -225,9 +219,6 @@ InstallResult GoProvider::install(const Config& config, std::string_view name,
         {"GOPATH", gopath.string()},
         {"GOMODCACHE", gomodcache.string()},
         {"GOFLAGS", "-mod=mod"},
-        // Stay on the toolchain already installed. `auto` may download a
-        // newer Go into the user's home, outside this temporary prefix.
-        {"GOTOOLCHAIN", "local"},
         {"GOTELEMETRY", "off"},
     };
 
@@ -254,11 +245,11 @@ InstallResult GoProvider::install(const Config& config, std::string_view name,
         auto ver = run_tool({"go", "version", "-m", installed_bin.string()}, env);
         resolved = parse_module_version(ver.output);
     }
-    if (resolved.empty()) {
+    if (!valid_version_token(resolved)) {
         resolved = version; // fall back to the requested ref ("latest" etc.)
     }
 
-    auto dest = pkg_versioned_root(config, spec->path, resolved);
+    auto dest = pkg_versioned_root(config, key, resolved);
     fs::remove_all(dest, ec);
     fs::create_directories(dest.parent_path());
     fs::rename(staging, dest, ec);
@@ -273,7 +264,9 @@ InstallResult GoProvider::install(const Config& config, std::string_view name,
 }
 
 void GoProvider::uninstall(const Config& config, std::string_view name) {
-    auto pkg_root = provider_root(config) / storage_name(name);
+    if (!parse_go_spec(name))
+        throw UserError("go provider: invalid package name '" + std::string(name) + "'");
+    auto pkg_root = provider_root(config) / package_storage_name(std::string(name));
     std::error_code ec;
     fs::remove_all(pkg_root, ec);
 }
@@ -285,26 +278,25 @@ std::vector<InstalledPackage> GoProvider::list_installed(const Config& config) c
     if (!fs::is_directory(root, ec)) {
         return result;
     }
-    // A version directory is the first directory that contains bin/. Everything
-    // above it is the module path (one segment for a bare alias, several for
-    // honnef.co/go/tools/cmd/staticcheck).
+    // Only package keys can own a version directory. A path segment named
+    // "bin" may be part of the module name and need not contain executables.
     std::function<void(const fs::path&)> walk = [&](const fs::path& dir) {
         for (const auto& entry : fs::directory_iterator(dir, ec)) {
-            if (!entry.is_directory(ec)) {
+            if (entry.symlink_status(ec).type() != fs::file_type::directory) {
                 continue;
             }
             auto fname = entry.path().filename().string();
             if (fname.starts_with('.')) {
                 continue;
             }
-            std::error_code bin_ec;
-            if (fs::is_directory(entry.path() / "bin", bin_ec)) {
-                auto rel = fs::relative(entry.path().parent_path(), root, ec);
-                if (ec || rel.empty() || rel == ".") {
-                    ec.clear();
-                    continue;
-                }
-                result.push_back({rel.generic_string(), fname, entry.path()});
+            auto key = entry.path().parent_path().lexically_relative(root).generic_string();
+            const bool alias =
+                key != "." && !key.contains('/') &&
+                resolve_module_path(key.substr(0, key.find('@'))) != key.substr(0, key.find('@'));
+            if ((alias || key.contains('@')) && fs::is_directory(entry.path() / "bin", ec)) {
+                if (key.ends_with('@'))
+                    key.pop_back();
+                result.push_back({key, fname, entry.path()});
             } else {
                 walk(entry.path());
             }
@@ -316,7 +308,9 @@ std::vector<InstalledPackage> GoProvider::list_installed(const Config& config) c
 
 fs::path GoProvider::package_root(const Config& config, std::string_view name,
                                   std::string_view version) const {
-    return pkg_versioned_root(config, storage_name(name), version);
+    if (!parse_go_spec(name) || !valid_version_token(version))
+        return {};
+    return pkg_versioned_root(config, package_storage_name(std::string(name)), version);
 }
 
 std::vector<fs::path> GoProvider::binary_paths(const Config& /*config*/,

@@ -19,6 +19,10 @@ namespace fs = std::filesystem;
 /// (`..`, absolute, empty segments), and shell metacharacters.
 bool is_valid_package_name(const std::string& name);
 
+/// Validate and map a package name to a relative path whose leaf cannot
+/// serve as a directory for a different qualified package.
+std::string package_storage_name(const std::string& name);
+
 /// Recursively symlink the contents of each `subdir` under `pkg_path` into
 /// `env_dir/<subdir>`. The caller (typically the env materialiser) picks
 /// the subdir set from the owning provider's `binary_paths()` — Homebrew
