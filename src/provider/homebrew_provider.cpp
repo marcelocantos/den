@@ -8,6 +8,7 @@
 #include "../cask/cask.h"
 #include "../core/config.h"
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "../download/archive.h"
 #include "../download/fetch.h"
 #include "../env/environment.h"
@@ -48,12 +49,12 @@ std::string ghcr_repo_path(const std::string& name) {
 fs::path find_bottle_keg_dir(const fs::path& extract_root, const std::string& name,
                              const std::string& version) {
     std::error_code ec;
-    const fs::path base = extract_root / name;
-    if (fs::is_directory(base / version, ec)) {
-        return base / version;
+    const auto exact = package_path(extract_root, name, version);
+    if (fs::is_directory(exact, ec)) {
+        return exact;
     }
     fs::path match;
-    for (const auto& e : fs::directory_iterator(base, ec)) {
+    for (const auto& e : fs::directory_iterator(exact.parent_path(), ec)) {
         if (!e.is_directory()) {
             continue;
         }
@@ -466,9 +467,11 @@ InstallResult HomebrewProvider::install(const Config& config, std::string_view n
 void HomebrewProvider::uninstall(const Config& config, std::string_view name) {
     // Casks den installed live under den's caskroom (not the shared Cellar).
     // Remove their apps/binaries via receipt-scoped uninstall.
-    std::string token(name);
-    if (is_cask_installed(config, token)) {
-        uninstall_cask(config, token);
+    auto token = name;
+    if (token.starts_with("cask/"))
+        token.remove_prefix(5);
+    if (is_path_component(token) && is_cask_installed(config, token)) {
+        uninstall_cask(config, std::string(token));
         return;
     }
     // The shared Cellar is retained for fast reinstall. The CLI drops the
@@ -488,16 +491,15 @@ std::vector<InstalledPackage> HomebrewProvider::list_installed(const Config& con
 fs::path HomebrewProvider::package_root(const Config& config, std::string_view name,
                                         std::string_view version) const {
     // Casks live under den's caskroom, not the shared Cellar.
-    std::string token(name);
-    if (token.starts_with("cask/")) {
-        token = token.substr(5);
-    }
-    auto cask_path = cask_version_path(config, token, std::string(version));
-    if (fs::exists(cask_path)) {
-        return cask_path;
+    if (name.starts_with("cask/"))
+        return cask_version_path(config, std::string(name.substr(5)), std::string(version));
+    if (is_path_component(name)) {
+        auto cask_path = cask_version_path(config, std::string(name), std::string(version));
+        if (fs::exists(cask_path))
+            return cask_path;
     }
     // Cellar layout: <store>/<name>/<version>/ (bare name for "user/repo/name").
-    return config.store / keg_name(name) / std::string(version);
+    return package_path(config.store, keg_name(name), std::string(version));
 }
 
 std::vector<fs::path> HomebrewProvider::binary_paths(const Config& /*config*/,

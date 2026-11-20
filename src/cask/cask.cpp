@@ -5,6 +5,7 @@
 #include "uninstall_stanza.h"
 
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "../download/archive.h"
 #include "../download/fetch.h"
 #include "../download/sha256.h"
@@ -482,6 +483,8 @@ fs::path den_caskroom(const Config& config) {
 
 fs::path cask_version_path(const Config& config, const std::string& token,
                            const std::string& version) {
+    require_path_component(token, "cask name");
+    require_path_component(version, "cask version");
     return den_caskroom(config) / token / version;
 }
 
@@ -637,6 +640,7 @@ bool is_cask_installed(const Config& config, std::string_view token) {
 }
 
 std::string installed_cask_version(const Config& config, std::string_view token) {
+    require_path_component(token, "cask name");
     const auto token_dir = den_caskroom(config) / std::string(token);
     std::error_code ec;
     if (!fs::is_directory(token_dir, ec) || ec) {
@@ -645,17 +649,18 @@ std::string installed_cask_version(const Config& config, std::string_view token)
     // Prefer settings; fall back to any receipt on disk.
     auto settings = read_settings(config.den_home);
     if (auto it = settings.casks.find(std::string(token)); it != settings.casks.end()) {
-        if (read_cask_receipt(token_dir / it->second)) {
+        if (is_path_component(it->second) && read_cask_receipt(token_dir / it->second)) {
             return it->second;
         }
     }
     std::string found;
     for (const auto& ver_ent : fs::directory_iterator(token_dir, ec)) {
-        if (!ver_ent.is_directory()) {
+        const auto version = ver_ent.path().filename().string();
+        if (!is_path_component(version) || !ver_ent.is_directory()) {
             continue;
         }
         if (read_cask_receipt(ver_ent.path())) {
-            found = ver_ent.path().filename().string();
+            found = version;
         }
     }
     return found;
@@ -673,7 +678,7 @@ std::vector<InstalledPackage> list_den_casks(const Config& config) {
             continue;
         }
         const std::string token = token_ent.path().filename().string();
-        if (token.starts_with(".")) {
+        if (token.starts_with(".") || !is_path_component(token)) {
             continue;
         }
         std::string version = installed_cask_version(config, token);
@@ -721,6 +726,7 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
     if (token.starts_with("cask/")) {
         token = token.substr(5);
     }
+    const auto version_dir = cask_version_path(config, token, pkg.version);
 
     // Upgrade safety: the previously installed version (if any) is left
     // completely untouched until the new version is fully staged. Only the
@@ -738,7 +744,6 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
         old_receipt = read_cask_receipt(cask_version_path(config, token, old_version));
     }
 
-    const auto version_dir = cask_version_path(config, token, pkg.version);
     const fs::path appdir = cask_appdir(config);
     auto private_swap_dir = [](const fs::path& parent, const char* prefix) -> fs::path {
         auto pattern = (parent / (std::string(prefix) + "XXXXXX")).string();

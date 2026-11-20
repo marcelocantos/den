@@ -387,7 +387,8 @@ VersionChangeResult apply_version_changes(const Config& config, PackageProvider&
     if (opts.keg_in_use) {
         for (size_t i = requested; i < changes.size(); ++i) {
             const auto& c = changes[i];
-            if (!c.from.empty() && opts.keg_in_use(config.store / keg_name(c.name) / c.from)) {
+            if (!c.from.empty() &&
+                opts.keg_in_use(package_path(config.store, keg_name(c.name), c.from))) {
                 SPDLOG_INFO("deferring batch: dependent {} {} is in use", c.name, c.from);
                 result.deferred_in_use.push_back(c);
             }

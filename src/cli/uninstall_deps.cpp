@@ -40,7 +40,9 @@ const std::string* tap_source(const Package& pkg) {
 std::vector<std::string> receipt_runtime_deps(const Config& config, const std::string& name,
                                               const std::string& version) {
     std::vector<std::string> deps;
-    std::ifstream f(config.store / keg_name(name) / version / "INSTALL_RECEIPT.json");
+    if (name.starts_with("cask/"))
+        return deps;
+    std::ifstream f(package_path(config.store, keg_name(name), version) / "INSTALL_RECEIPT.json");
     if (!f) {
         return deps;
     }

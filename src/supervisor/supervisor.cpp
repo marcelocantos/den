@@ -5,6 +5,7 @@
 #include "plist_import.h"
 
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "../store/store.h"
 
 #include <nlohmann/json.hpp>
@@ -206,6 +207,7 @@ fs::path services_root(const Config& config) {
 }
 
 fs::path service_dir(const Config& config, const std::string& name) {
+    require_path_component(name, "service name");
     return services_root(config) / name;
 }
 
@@ -250,6 +252,7 @@ std::optional<ServiceSpec> load_spec(const Config& config, const std::string& na
         spec.name = name;
         if (j.contains("name") && j["name"].is_string())
             spec.name = j["name"].get<std::string>();
+        require_path_component(spec.name, "service name");
         if (j.contains("argv") && j["argv"].is_array()) {
             for (const auto& v : j["argv"]) {
                 if (v.is_string())
@@ -350,6 +353,8 @@ std::vector<ServiceStatus> list_services(const Config& config) {
         if (!e.is_directory())
             continue;
         auto name = e.path().filename().string();
+        if (!is_path_component(name))
+            continue;
         if (auto st = service_status(config, name))
             out.push_back(std::move(*st));
     }

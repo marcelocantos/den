@@ -5,6 +5,7 @@
 
 #include "../build/relocate.h"
 #include "../core/error.h"
+#include "../core/path_component.h"
 #include "store.h"
 
 #include <spdlog/spdlog.h>
@@ -377,7 +378,7 @@ OptLinkAction ensure_prefix_opt_link(const fs::path& store, const std::string& n
 bool remove_prefix_opt_link_to(const fs::path& store, const std::string& name,
                                const fs::path& keg) {
     const auto prefix = store.parent_path();
-    if (prefix.empty() || name.find('/') != std::string::npos) {
+    if (prefix.empty() || !is_path_component(name)) {
         return false;
     }
     const auto link = prefix / "opt" / name;

@@ -7,6 +7,7 @@
 #include <doctest.h>
 
 #include "build/relocate.h"
+#include "cask/cask.h"
 #include "core/config.h"
 #include "core/error.h"
 #include "core/self_exe.h"
@@ -15,8 +16,11 @@
 #include "daemon/upgrade_pass.h"
 #include "download/archive.h"
 #include "download/sha256.h"
+#include "provider/cargo_provider.h"
 #include "provider/exec.h"
 #include "provider/homebrew_provider.h"
+#include "provider/node_provider.h"
+#include "provider/python_provider.h"
 #include "ruby/bundle.h"
 #include "selfupdate/selfupdate.h"
 #include "settings/settings.h"
@@ -563,6 +567,57 @@ TEST_CASE("two processes accepting different installs serialize their ledger cha
     ::close(done[0]);
     CHECK(is_install_accepted(cfg, "alpha", "1.0"));
     CHECK(is_install_accepted(cfg, "beta", "1.0"));
+}
+
+TEST_CASE("package and service paths refuse unsafe name components") {
+    Tmp tmp("den-hunt-name-");
+    Config cfg;
+    cfg.den_home = tmp.path / "home";
+    cfg.store = tmp.path / "Cellar";
+    auto provider = HomebrewProvider(nullptr);
+    auto cargo = CargoProvider();
+    auto pip = PythonProvider();
+    auto npm = NodeProvider();
+
+    for (const std::string& name :
+         std::vector<std::string>{".", "..", "nested/name", "nested\\name", "line\nbreak",
+                                  std::string("a\0b", 3), "delete\x7f"}) {
+        CAPTURE(name);
+        CHECK_THROWS_AS(package_path(cfg.store, name, "1.0"), UserError);
+        CHECK_THROWS_AS(package_path(cfg.store, "tool", name), UserError);
+        CHECK_THROWS_AS(find_bottle_keg_dir(cfg.store, name, "1.0"), UserError);
+        CHECK_THROWS_AS(cask_version_path(cfg, name, "1.0"), UserError);
+        CHECK_THROWS_AS(installed_cask_version(cfg, name), UserError);
+        CHECK_THROWS_AS(provider.package_root(cfg, name, "1.0"), UserError);
+        CHECK_THROWS_AS(cargo.package_root(cfg, name, "1.0"), UserError);
+        CHECK_THROWS_AS(pip.package_root(cfg, "tool", name), UserError);
+        CHECK_THROWS_AS(npm.package_root(cfg, name, "1.0"), UserError);
+        CHECK_THROWS_AS(service_dir(cfg, name), UserError);
+        CHECK_THROWS_AS(stop_service(cfg, name), UserError);
+    }
+    CHECK_THROWS_AS(keg_name("owner/../formula"), UserError);
+    CHECK(keg_name("owner/tap/formula") == "formula");
+    CHECK(provider.package_root(cfg, "owner/tap/formula", "1.0") == cfg.store / "formula" / "1.0");
+    CHECK(npm.package_root(cfg, "@scope/tool", "1.0") ==
+          cfg.den_home / "providers" / "npm" / "@scope" / "tool" / "1.0");
+    CHECK(service_dir(cfg, "example-service@1") == cfg.den_home / "services" / "example-service@1");
+    CHECK_FALSE(fs::exists(cfg.den_home));
+}
+
+TEST_CASE("an upgrade pass refuses malformed pending paths and preserves qualified formulae") {
+    Tmp tmp("den-hunt-pending-path-");
+    DaemonState state;
+    state.pending = {{"..", "1.0", "2.0", 0, 0},
+                     {"nested/name", "1.0", "2.0", 0, 0},
+                     {"bad\nname", "1.0", "2.0", 0, 0},
+                     {"tool", "../1.0", "2.0", 0, 0},
+                     {"tool", "1.0", "../2.0", 0, 0},
+                     {"owner/tap/tool", "1.0", "2.0", 0, 0}};
+    std::vector<std::string> calls;
+    run_upgrade_pass(tmp.path / "Cellar", tmp.path / "home", state,
+                     [&](const PendingUpgrade& pu) { calls.push_back(pu.name); });
+    CHECK(calls == std::vector<std::string>{"owner/tap/tool"});
+    CHECK(state.pending.size() == 5);
 }
 
 TEST_CASE("stop_service kills the service child when the supervisor cannot forward the signal") {

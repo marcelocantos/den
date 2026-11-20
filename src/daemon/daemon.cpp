@@ -563,7 +563,9 @@ OutdatedPlan outdated_plan(const Config& config, const PackageIndex& idx,
             plan.pending = compute_pending(
                 pkgs, idx, &plan.index_older,
                 [&config](const std::string& name, const std::string& version) {
-                    return installed_version_scheme(config.store / keg_name(name) / version);
+                    if (name.starts_with("cask/"))
+                        return 0;
+                    return installed_version_scheme(package_path(config.store, keg_name(name), version));
                 },
                 &plan.held, &plan.casks);
             continue;
@@ -916,7 +918,9 @@ MaintenanceHooks make_live_hooks(const Config& config, PackageIndex& idx, bool& 
         return it == per.end() ? std::map<std::string, std::string>{} : it->second;
     };
     h.installed_scheme = [&config](const std::string& name, const std::string& version) {
-        return installed_version_scheme(config.store / keg_name(name) / version);
+        if (name.starts_with("cask/"))
+            return 0;
+        return installed_version_scheme(package_path(config.store, keg_name(name), version));
     };
     h.prefetch = [&config, &idx](const PendingUpgrade& pu) {
         if (const Package* pkg = idx.find(pu.name))

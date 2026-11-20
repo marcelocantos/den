@@ -4,7 +4,9 @@
 #include "upgrade_pass.h"
 
 #include "../activity/activity.h"
+#include "../core/path_component.h"
 #include "../core/version.h"
+#include "../store/link.h"
 #include "../store/pins.h"
 #include "../store/store.h"
 #include "inuse.h"
@@ -88,10 +90,11 @@ UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_h
             still_pending.push_back(pu);
             continue;
         }
-        // Validate: never let an empty/relative name escape into a path that
-        // could resolve outside the Cellar.
-        if (pu.name.empty() || pu.installed.empty()) {
-            SPDLOG_WARN("upgrade_pass: skipping malformed pending entry (name='{}')", pu.name);
+        // A tap reference names a bare keg in the Cellar.
+        auto name = is_valid_package_name(pu.name) ? keg_name(pu.name) : std::string();
+        if (!is_path_component(name) || !is_path_component(pu.installed) ||
+            !is_path_component(pu.available)) {
+            SPDLOG_WARN("upgrade_pass: skipping pending entry with an invalid name or version");
             still_pending.push_back(pu);
             continue;
         }
@@ -100,7 +103,8 @@ UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_h
         // state.pending may come from elsewhere (an older den's state file).
         // The installed side's scheme is re-read from the keg's receipt; the
         // index side's comes from the pending entry (0 for a pre-scheme state).
-        const int have_scheme = installed_version_scheme(cellar / pu.name / pu.installed);
+        const auto installed_keg = package_path(cellar, name, pu.installed);
+        const int have_scheme = installed_version_scheme(installed_keg);
         if (version_delta(pu.installed, have_scheme, pu.available, pu.available_scheme) !=
             VersionDelta::Newer) {
             SPDLOG_WARN("upgrade_pass: {} {} -> {} is not an upgrade; not applying", pu.name,
@@ -108,8 +112,6 @@ UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_h
             result.not_newer.push_back(pu);
             continue; // dropped from pending
         }
-
-        fs::path installed_keg = cellar / pu.name / pu.installed;
 
         const FilesInUse held = files_in_use_under(installed_keg);
         if (held.probe != InUseProbe::NotInUse) {
