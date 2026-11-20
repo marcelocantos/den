@@ -86,8 +86,10 @@ struct Settings {
 /// Mode config.json is written with (and the mode `den doctor` expects).
 inline constexpr unsigned kConfigFileMode = 0600;
 
-// Read settings from <den_home>/config.json.  Returns defaults if the
-// file is absent or a field is missing.
+// Read settings from <den_home>/config.json. Returns defaults if the file
+// is absent or a field is missing. Throws SettingsFileError if the file
+// exists but cannot be read or is not valid JSON/settings — a writer must
+// not replace that file with defaults.
 Settings read_settings(const fs::path& den_home);
 
 // Atomically write settings to <den_home>/config.json.
@@ -99,10 +101,10 @@ class SettingNotFound : public std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
 
-/// Thrown by get_setting / set_setting when config.json exists but cannot be
-/// read or is not a JSON object. Unlike read_settings (which falls back to
-/// defaults), single-key access must not silently treat a damaged file as
-/// empty: set_setting would otherwise overwrite every other key.
+/// Thrown by get_setting / set_setting / read_settings when config.json
+/// exists but cannot be read or is not valid settings. A damaged file must
+/// not be treated as empty: a later write would replace every key, including
+/// trust.unattended, with defaults.
 class SettingsFileError : public std::runtime_error {
   public:
     using std::runtime_error::runtime_error;

@@ -218,6 +218,10 @@ Tap tap_add(const Config& config, const std::string& raw_name, const std::string
         throw UserError("tap '" + name + "' is already tapped");
     }
 
+    // Read before creating anything. A corrupt config.json must stay as it
+    // is: read_settings throws rather than handing back defaults to write.
+    auto settings = read_settings(config.den_home);
+
     fs::create_directories(dest.parent_path());
 
     if (is_remote_source(source)) {
@@ -247,7 +251,6 @@ Tap tap_add(const Config& config, const std::string& raw_name, const std::string
     }
 
     // Register in config.json.
-    auto settings = read_settings(config.den_home);
     settings.taps.taps[name] = source;
     write_settings(config.den_home, settings);
 

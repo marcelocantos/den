@@ -207,6 +207,20 @@ TEST_CASE("relocate_ruby fails closed when the new prefix is longer") {
     CHECK_THROWS_AS(relocate_ruby(ruby_dir, original), Error);
     CHECK(slurp(bin) == original);
 }
+TEST_CASE("tap_add does not replace an unreadable config.json with defaults") {
+    Tmp tmp("den-hunt-cfg-");
+    const std::string bad = "{ \"trust\": { \"unattended\": \"refuse\" ";
+    write_bytes(tmp.path / "config.json", bad);
+    fs::path local = tmp.path / "tap-src";
+    fs::create_directories(local);
+    Config cfg;
+    cfg.den_home = tmp.path;
+    CHECK_THROWS(tap_add(cfg, "example/tap", local.string()));
+    auto after = slurp(tmp.path / "config.json");
+    CHECK(after.find("refuse") != std::string::npos);
+    CHECK(after.find("warn") == std::string::npos);
+    CHECK(after == bad);
+}
 TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") {
     Tmp tmp("den-hunt-trust-");
     Config cfg;
