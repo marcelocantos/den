@@ -432,7 +432,45 @@ TEST_CASE("a failed keg receipt leaves the incomplete marker in place") {
 }
 
 #ifdef __APPLE__
+TEST_CASE("the macOS in-use probe works without lsof on PATH") {
+    Tmp tmp("den-hunt-inuse-path-");
+    const auto keg_file = tmp.path / "Cellar" / "pkg" / "1.0" / "tool";
+    write_bytes(keg_file, "tool\n");
+    std::ifstream held(keg_file);
+    REQUIRE(held);
+
+    const char* old_path = ::getenv("PATH");
+    struct RestorePath {
+        std::optional<std::string> saved;
+        ~RestorePath() {
+            if (saved)
+                ::setenv("PATH", saved->c_str(), 1);
+            else
+                ::unsetenv("PATH");
+        }
+    } restore{old_path ? std::optional<std::string>(old_path) : std::nullopt};
+    REQUIRE(::setenv("PATH", tmp.path.c_str(), 1) == 0);
+
+    CHECK(is_file_in_use(keg_file));
+    const auto probe = files_in_use_under(keg_file.parent_path());
+    CHECK(probe.probe == InUseProbe::InUse);
+    CHECK(probe.files == std::vector<fs::path>{keg_file});
+}
+
 TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
+    constexpr auto fixture_env = "DEN_TEST_LSOF_EXEC_DENIED";
+    if (!std::getenv(fixture_env)) {
+        const auto self = current_executable_path();
+        REQUIRE(self);
+        const auto res =
+            run_tool({"/usr/bin/sandbox-exec", "-p",
+                      "(version 1) (allow default) (deny process-exec (literal \"/usr/sbin/lsof\"))",
+                      self->string(), "--test-case=run_upgrade_pass defers when lsof cannot be started"},
+                     {{fixture_env, "1"}, {"PATH", "/usr/bin:/bin:/usr/sbin:/sbin"}});
+        CHECK_MESSAGE(res.exit_code == 0, res.output);
+        return;
+    }
+
     Tmp tmp("den-hunt-inuse-");
     auto keg_file = tmp.path / "Cellar" / "pkg" / "1.0" / "bin" / "tool";
     write_bytes(keg_file, "tool\n");
@@ -442,15 +480,6 @@ TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
         int fd;
         ~CloseFd() { ::close(fd); }
     } closer{fd};
-
-    const char* old_path = ::getenv("PATH");
-    REQUIRE(old_path != nullptr);
-    const std::string saved(old_path);
-    struct RestorePath {
-        std::string saved;
-        ~RestorePath() { ::setenv("PATH", saved.c_str(), 1); }
-    } restore{saved};
-    REQUIRE(::setenv("PATH", tmp.path.c_str(), 1) == 0);
 
     auto blind = files_in_use_under(tmp.path / "Cellar" / "pkg" / "1.0");
     DaemonState state;
