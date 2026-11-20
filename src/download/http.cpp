@@ -18,6 +18,20 @@ namespace den {
 
 namespace {
 
+CURLcode configure_redirects(CURL* curl) {
+    // Allow file:// as an initial URL for local archives, while keeping
+    // redirects on HTTP or HTTPS on every supported libcurl version.
+#if LIBCURL_VERSION_NUM >= 0x075500 // 7.85.0 added the string option
+    const auto result = curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+#else
+    const auto result =
+        curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
+    if (result != CURLE_OK)
+        return result;
+    return curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+}
+
 size_t write_callback(char* ptr, size_t size, size_t nmemb, void* userdata) {
     auto* buf = static_cast<std::string*>(userdata);
     size_t total = size * nmemb;
@@ -92,7 +106,6 @@ FetchAttempt fetch_once(const std::string& url) {
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &a.body);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "den/" DEN_VERSION);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl, CURLOPT_MAXFILESIZE_LARGE,
@@ -100,7 +113,9 @@ FetchAttempt fetch_once(const std::string& url) {
     char errbuf[CURL_ERROR_SIZE] = {0};
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
 
-    a.res = curl_easy_perform(curl);
+    a.res = configure_redirects(curl);
+    if (a.res == CURLE_OK)
+        a.res = curl_easy_perform(curl);
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &a.http_code);
     curl_off_t retry_after = 0;
     if (curl_easy_getinfo(curl, CURLINFO_RETRY_AFTER, &retry_after) == CURLE_OK)
@@ -243,7 +258,6 @@ TransferOutcome download_once(const std::string& url, const fs::path& dest, std:
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, out.get());
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "den/" DEN_VERSION);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
     // No overall deadline: a multi-gigabyte cask legitimately takes minutes.
     // Abort only when the transfer stalls (< 1 KiB/s for 60 s).
@@ -256,7 +270,9 @@ TransferOutcome download_once(const std::string& url, const fs::path& dest, std:
     if (header_list)
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list);
 
-    a.res = curl_easy_perform(curl);
+    a.res = configure_redirects(curl);
+    if (a.res == CURLE_OK)
+        a.res = curl_easy_perform(curl);
     curl_slist_free_all(header_list);
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &a.http_code);
     curl_off_t received = 0;

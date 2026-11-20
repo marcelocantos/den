@@ -61,6 +61,7 @@ struct Route {
 
 /// Serves `body` (or `status` with no body) on 127.0.0.1, failing the first
 /// `fail_first` connections with `mode`. One connection per request.
+/// For status 302, `body` supplies the Location header.
 /// Alternatively, serves `routes` keyed by exact path (query string ignored),
 /// each failing its own first requests; any other path gets a 404.
 class FlakyServer {
@@ -211,9 +212,10 @@ class FlakyServer {
             return;
         }
         const std::string payload = status == 200 ? body : std::string{};
+        const std::string location = status == 302 ? "Location: " + body + "\r\n" : "";
         send_all(fd, "HTTP/1.1 " + std::to_string(status) +
                          " X\r\nContent-Length: " + std::to_string(payload.size()) +
-                         "\r\nConnection: close\r\n\r\n" + payload);
+                         "\r\n" + location + "Connection: close\r\n\r\n" + payload);
         ::close(fd);
     }
 
@@ -744,6 +746,38 @@ TEST_SUITE("ghcr::fetch_retry") {
 }
 
 TEST_SUITE("download::network_errors") {
+    TEST_CASE("HTTP redirects to non-HTTP schemes are rejected") {
+        NoProxyForLoopback np;
+        ScratchDir dir("den-test-redirect");
+        const auto file = dir.path / "local.txt";
+        std::ofstream(file) << "local fixture";
+        for (const auto& location : {"ftp://127.0.0.1:" + std::to_string(closed_port()) + "/blob",
+                                     "file://" + file.string()}) {
+            CAPTURE(location);
+            FlakyServer redirect(0, FailMode::Reset, location, 302);
+            const auto url = redirect.url("/redirect");
+            const auto dest = dir.path / "download";
+            for (const auto& error : {error_of([&] { fetch_url(url); }),
+                                      error_of([&] { download_to_file(url, dest); })}) {
+                CHECK(error.starts_with("HTTP fetch failed"));
+                CHECK(error.find("redirect") != std::string::npos);
+            }
+            CHECK_FALSE(fs::exists(dest));
+        }
+    }
+
+    TEST_CASE("HTTP redirects still work for both transfer paths") {
+        NoProxyForLoopback np;
+        ScratchDir dir("den-test-redirect");
+        FlakyServer content(0, FailMode::Reset, "fixture");
+        FlakyServer redirect(0, FailMode::Reset, content.url("/blob"), 302);
+        CHECK(fetch_url(redirect.url("/redirect")) == "fixture");
+        const auto dest = dir.path / "download";
+        download_to_file(redirect.url("/redirect"), dest);
+        CHECK(hash_file(dest) == hash_string("fixture"));
+        CHECK(content.connections() == 2);
+    }
+
     TEST_CASE("DNS and connect failures say they are network errors") {
         CHECK(describe_transfer_error("https://ghcr.io/token", CURLE_COULDNT_RESOLVE_HOST,
                                       "Could not resolve host: ghcr.io", 1) ==
