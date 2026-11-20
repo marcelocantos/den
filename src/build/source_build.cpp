@@ -412,7 +412,14 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
     }
 
     auto dest = package_path(config.store, name, version);
-    if (fs::is_directory(dest) && !fs::is_empty(dest)) {
+    if (pour_is_incomplete(dest)) {
+        // A previous build died after it started writing this keg.
+        std::error_code ec;
+        fs::remove_all(dest, ec);
+        if (ec)
+            throw UserError("cannot remove unfinished keg '" + dest.string() + "': " +
+                            ec.message());
+    } else if (fs::is_directory(dest) && !fs::is_empty(dest)) {
         // Already on disk — may be a Homebrew keg in the shared Cellar.
         // Do not claim it; cleanup must not delete what den did not build.
         SPDLOG_INFO("{} {} already built", name, version);
@@ -440,6 +447,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         const Package* indexed = idx.find(requested);
         record_toolchain(receipt);
         mark_keg_owned(dest, name, version, indexed ? indexed->version_scheme : 0, &receipt);
+        clear_pour_incomplete(dest);
         return dest;
     };
 
@@ -513,6 +521,8 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
                 f << formula_source;
             }
 
+            fs::create_directories(dest);
+            mark_pour_incomplete(dest);
             auto cmd = ruby_sandbox_env +
                        bundled_ruby_command(config, ruby_dir, formula_file, name, version);
             SPDLOG_INFO("bundled ruby build: {}", cmd);
@@ -569,6 +579,8 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         }
 
         if (!build_script.empty()) {
+            fs::create_directories(dest);
+            mark_pour_incomplete(dest);
             auto cmd = ruby_sandbox_env + shell_quote(brew.string()) + " ruby " +
                        shell_quote(build_script) + " " + shell_quote(formula_file.string()) + " " +
                        shell_quote(config.store.string()) + " " +
@@ -638,6 +650,7 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         src_dir = build_dir / extracted.root;
 
     fs::create_directories(dest);
+    mark_pour_incomplete(dest);
 
     // Opt-prefix mode (docs/source-builds.md): configure with the stable
     // <prefix>/opt/<name> so baked-in paths survive upgrades; install steps

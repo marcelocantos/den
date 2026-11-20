@@ -94,6 +94,19 @@ bool install_one(const Config& config, const Package& pkg) {
 #endif
     }
 
+    {
+        // A crash after rename and before relocation leaves the marker. That
+        // directory is not installed: remove it and pour again. A legacy keg
+        // has no marker and is left alone.
+        auto existing = package_path(config.store, pkg.name, pkg.version);
+        if (pour_is_incomplete(existing)) {
+            std::error_code ec;
+            fs::remove_all(existing, ec);
+            if (ec || fs::exists(existing))
+                throw UserError("cannot remove unfinished keg '" + existing.string() + "'");
+        }
+    }
+
     if (is_installed(config.store, pkg.name, pkg.version)) {
         SPDLOG_DEBUG("{} {} already installed", pkg.name, pkg.version);
         // A keg poured before den maintained opt links (or by a Homebrew
@@ -243,6 +256,9 @@ bool install_one(const Config& config, const Package& pkg) {
                         dest.parent_path().parent_path().string() +
                         "' exists and is writable by the current user.");
     }
+    // The marker is inside `inner`, so the rename carries the crash window
+    // into the Cellar. It is removed only after relocation and the receipt.
+    mark_pour_incomplete(inner);
     try {
         fs::rename(inner, dest);
     } catch (const fs::filesystem_error& e) {
@@ -280,6 +296,7 @@ bool install_one(const Config& config, const Package& pkg) {
     // were already in the shared Cellar, so a Homebrew install is never
     // marked as ours and `den cleanup` will not delete it.
     mark_keg_owned(dest, pkg.name, pkg.version, pkg.version_scheme);
+    clear_pour_incomplete(dest);
 
     // Keep single-source installs visible after the warning has scrolled
     // away (`den doctor`, `den daemon status`).

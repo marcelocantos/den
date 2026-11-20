@@ -5,6 +5,7 @@
 
 #include "../build/macho_scan.h"
 #include "../build/relocate.h"
+#include "../core/error.h"
 #include "../env/manifest.h"
 #include "link.h"
 
@@ -28,9 +29,35 @@ fs::path package_path(const fs::path& store, const std::string& name, const std:
     return store / name / version;
 }
 
+bool pour_is_incomplete(const fs::path& keg) {
+    std::error_code ec;
+    return fs::is_regular_file(keg / kPourIncompleteFilename, ec) && !ec;
+}
+
+void mark_pour_incomplete(const fs::path& keg) {
+    auto marker = keg / kPourIncompleteFilename;
+    std::ofstream out(marker, std::ios::trunc);
+    if (!out)
+        throw Error("cannot mark unfinished pour at " + marker.string());
+    out << "incomplete\n";
+    out.flush();
+    if (!out)
+        throw Error("cannot mark unfinished pour at " + marker.string());
+}
+
+void clear_pour_incomplete(const fs::path& keg) {
+    std::error_code ec;
+    fs::remove(keg / kPourIncompleteFilename, ec);
+}
+
 bool is_installed(const fs::path& store, const std::string& name, const std::string& version) {
     auto p = package_path(store, name, version);
-    return fs::exists(p) && fs::is_directory(p);
+    std::error_code ec;
+    if (!fs::is_directory(p, ec) || ec)
+        return false;
+    // The marker rides along with the rename into the Cellar. Until relocation
+    // finishes and clears it, this is not an installed keg.
+    return !pour_is_incomplete(p);
 }
 
 std::vector<InstalledPackage> list_installed(const fs::path& store) {
@@ -51,6 +78,8 @@ std::vector<InstalledPackage> list_installed(const fs::path& store) {
                 continue;
             }
             auto version = ver_entry.path().filename().string();
+            if (pour_is_incomplete(ver_entry.path()))
+                continue;
             result.push_back(InstalledPackage{
                 .name = name,
                 .version = version,
