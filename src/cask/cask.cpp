@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
@@ -739,15 +740,25 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
 
     const auto version_dir = cask_version_path(config, token, pkg.version);
     const fs::path appdir = cask_appdir(config);
+    auto private_swap_dir = [](const fs::path& parent, const char* prefix) -> fs::path {
+        auto pattern = (parent / (std::string(prefix) + "XXXXXX")).string();
+        if (!::mkdtemp(pattern.data())) {
+            const std::error_code error(errno, std::generic_category());
+            throw Error("cannot create cask swap directory in " + parent.string() + ": " +
+                        error.message());
+        }
+        return pattern;
+    };
     // Staging lives inside the appdir so the final swap is a same-volume rename.
-    const fs::path app_staging = appdir / (".den-staging-" + token + "-" + pkg.version);
+    fs::path app_staging;
 
     std::error_code ec;
     // Everything below up to the swap only creates new state; on failure we
     // discard it and the old version is exactly as it was.
     auto discard_new = [&]() {
         std::error_code dec;
-        fs::remove_all(app_staging, dec);
+        if (!app_staging.empty())
+            fs::remove_all(app_staging, dec);
         fs::remove_all(version_dir, dec);
     };
 
@@ -862,6 +873,8 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
                                     "': not installed by den. "
                                     "Remove it manually or choose a different DEN_APPDIR.");
                 }
+                if (app_staging.empty())
+                    app_staging = private_swap_dir(appdir, ".den-staging-");
                 const fs::path staged = app_staging / app_name;
                 std::cout << "==> Staging " << app_name << " in " << appdir.string() << "\n";
                 copy_app_bundle(src, staged);
@@ -1089,13 +1102,35 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
     std::vector<MovedApp> moved;
     std::vector<ReplacedLink> relinked;
     std::vector<MovedApp> placed_fonts;
-    const fs::path backup_dir = appdir / (".den-backup-" + token + "-" + pkg.version);
-    // Same directory as the fonts, so backing up an old den font is a rename.
-    const fs::path font_backup_dir = fontdir / (".den-backup-" + token + "-" + pkg.version);
+    fs::path backup_dir;
+    fs::path font_backup_dir;
+    const auto legacy_key = ".den-backup-" + token + "-" + pkg.version;
 
-    auto rollback = [&]() {
+    auto save_for_rollback = [&](const fs::path& dest, fs::path& dir,
+                                 const std::vector<fs::path> CaskReceipt::* old_paths) -> fs::path {
+        if (fs::exists(dest) || fs::is_symlink(dest)) {
+            if (dir.empty())
+                dir = private_swap_dir(dest.parent_path(), ".den-rollback-");
+            auto backup = dir / dest.filename();
+            fs::rename(dest, backup);
+            return backup;
+        }
+        // An interrupted older den may have moved the old artifact already.
+        // Consult its backup only for a destination named in this cask's old receipt.
+        if (old_receipt) {
+            const auto& paths = (*old_receipt).*old_paths;
+            if (std::ranges::find(paths, dest) != paths.end()) {
+                auto legacy = dest.parent_path() / legacy_key / dest.filename();
+                if (fs::exists(legacy) || fs::is_symlink(legacy))
+                    return legacy;
+            }
+        }
+        return {};
+    };
+
+    auto restore_moved = [](const std::vector<MovedApp>& entries, const fs::path& dir) {
         std::error_code rec;
-        for (auto it = placed_fonts.rbegin(); it != placed_fonts.rend(); ++it) {
+        for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
             if (it->placed) {
                 fs::remove_all(it->dest, rec);
             }
@@ -1104,10 +1139,18 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
                 if (rec) {
                     std::cerr << "error: could not restore " << it->dest.string() << " from "
                               << it->backup.string() << ": " << rec.message() << "\n";
+                } else {
+                    fs::remove(it->backup.parent_path(), rec); // only if empty
                 }
             }
         }
-        fs::remove_all(font_backup_dir, rec);
+        if (!dir.empty())
+            fs::remove(dir, rec); // retain any backup that could not be restored
+    };
+
+    auto rollback = [&]() {
+        std::error_code rec;
+        restore_moved(placed_fonts, font_backup_dir);
         for (auto it = relinked.rbegin(); it != relinked.rend(); ++it) {
             if (!it->replaced) {
                 continue;
@@ -1117,32 +1160,15 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
                 fs::create_symlink(it->old_target, it->link, rec);
             }
         }
-        for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
-            if (it->placed) {
-                fs::remove_all(it->dest, rec);
-            }
-            if (!it->backup.empty()) {
-                fs::rename(it->backup, it->dest, rec);
-                if (rec) {
-                    std::cerr << "error: could not restore " << it->dest.string() << " from "
-                              << it->backup.string() << ": " << rec.message() << "\n";
-                }
-            }
-        }
-        fs::remove_all(backup_dir, rec);
+        restore_moved(moved, backup_dir);
         discard_new();
     };
 
     try {
         std::cout << "==> Installing " << token << " " << pkg.version << "\n";
         for (const auto& sa : staged_apps) {
-            MovedApp m{sa.dest, {}, false};
-            if (fs::exists(sa.dest) || fs::is_symlink(sa.dest)) {
-                fs::create_directories(backup_dir);
-                m.backup = backup_dir / sa.dest.filename();
-                fs::rename(sa.dest, m.backup);
-            }
-            moved.push_back(m);
+            moved.push_back(
+                {sa.dest, save_for_rollback(sa.dest, backup_dir, &CaskReceipt::apps), false});
             maybe_inject_fault("swap");
             fs::rename(sa.staged, sa.dest);
             moved.back().placed = true;
@@ -1161,13 +1187,8 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
         }
         for (const auto& pf : planned_fonts) {
             fs::create_directories(pf.dest.parent_path());
-            MovedApp m{pf.dest, {}, false};
-            if (fs::exists(pf.dest) || fs::is_symlink(pf.dest)) {
-                fs::create_directories(font_backup_dir);
-                m.backup = font_backup_dir / pf.dest.filename();
-                fs::rename(pf.dest, m.backup);
-            }
-            placed_fonts.push_back(m);
+            placed_fonts.push_back(
+                {pf.dest, save_for_rollback(pf.dest, font_backup_dir, &CaskReceipt::fonts), false});
             // Copy beside the destination, then rename, so a font never
             // appears half-written.
             const fs::path tmp =
@@ -1193,9 +1214,10 @@ InstallResult install_cask(const Config& config, const Package& pkg) {
     }
 
     // ---- Commit: new version is live; retire the old one. ----
-    fs::remove_all(backup_dir, ec);
-    fs::remove_all(font_backup_dir, ec);
-    fs::remove_all(app_staging, ec);
+    for (const auto& dir : {backup_dir, font_backup_dir, app_staging}) {
+        if (!dir.empty())
+            fs::remove_all(dir, ec);
+    }
     if (old_receipt) {
         for (const auto& font : old_receipt->fonts) {
             const bool still_used =
