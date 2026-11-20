@@ -284,6 +284,21 @@ TEST_SUITE("formula_parser_oracle") {
             auto expected_env = golden.value("env_settings", std::vector<std::string>{});
             CHECK_MESSAGE(p.env_settings == expected_env,
                           name << " env_settings diverged from golden");
+
+            // Published-JSON dependency groups, stored on the golden so a
+            // SIMPLE formula cannot lose them silently. The values are the
+            // pinned formula.json arrays, not a live Ruby extract.
+            REQUIRE_MESSAGE(golden.contains("dependencies"),
+                            name << " golden is missing dependencies");
+            const auto& deps = golden["dependencies"];
+            auto as_vec = [](const nlohmann::json& v) {
+                return v.get<std::vector<std::string>>();
+            };
+            CHECK(p.build_deps == as_vec(deps.at("build")));
+            CHECK(p.runtime_deps == as_vec(deps.at("runtime")));
+            CHECK(p.optional_deps == as_vec(deps.at("optional")));
+            CHECK(p.recommended_deps == as_vec(deps.at("recommended")));
+            CHECK(p.test_deps == as_vec(deps.at("test")));
         }
     }
 
