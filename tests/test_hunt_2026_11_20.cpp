@@ -207,3 +207,30 @@ TEST_CASE("relocate_ruby fails closed when the new prefix is longer") {
     CHECK_THROWS_AS(relocate_ruby(ruby_dir, original), Error);
     CHECK(slurp(bin) == original);
 }
+TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") {
+    Tmp tmp("den-hunt-trust-");
+    Config cfg;
+    cfg.den_home = tmp.path;
+    auto ledger = degraded_installs_path(cfg);
+    fs::create_directories(ledger.parent_path());
+    write_bytes(ledger,
+                "{\n  \"schema_version\": 1,\n  \"installs\": {\n    \"hello@1.0\": {\n"
+                "      \"name\": \"hello\",\n      \"version\": \"1.0\",\n"
+                "      \"state\": \"refused\"\n    }\n  }\n}\n");
+    fs::permissions(ledger, fs::perms::owner_read);
+    fs::permissions(ledger.parent_path(), fs::perms::owner_read | fs::perms::owner_exec);
+    struct Restore {
+        fs::path dir;
+        fs::path file;
+        ~Restore() {
+            fs::permissions(dir, fs::perms::owner_all);
+            fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+        }
+    } restore{ledger.parent_path(), ledger};
+    bool ok = false;
+    CHECK_NOTHROW(ok = accept_refused_install(cfg, "hello", "1.0"));
+    auto after = slurp(ledger);
+    CHECK_FALSE(ok);
+    CHECK(after.find("\"refused\"") != std::string::npos);
+    CHECK(after.find("\"accepted\"") == std::string::npos);
+}
