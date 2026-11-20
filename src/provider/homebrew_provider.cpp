@@ -23,11 +23,14 @@
 #include "../trust/trust_model.h"
 #include "../trust/unattended.h"
 
+#include <curl/curl.h>
 #include <spdlog/spdlog.h>
 
 #include <iostream>
+#include <memory>
 #include <set>
 #include <string>
+#include <strings.h>
 #include <vector>
 
 namespace den {
@@ -42,6 +45,24 @@ std::string ghcr_repo_path(const std::string& name) {
         path[at] = '/';
     }
     return "homebrew/core/" + path;
+}
+
+bool is_ghcr_url(const std::string& url) {
+    std::unique_ptr<CURLU, decltype(&curl_url_cleanup)> parsed(curl_url(), &curl_url_cleanup);
+    if (!parsed || curl_url_set(parsed.get(), CURLUPART_URL, url.c_str(), 0) != CURLUE_OK)
+        return false;
+    char* value = nullptr;
+    if (curl_url_get(parsed.get(), CURLUPART_HOST, &value, 0) != CURLUE_OK)
+        return false;
+    std::unique_ptr<char, decltype(&curl_free)> host(value, &curl_free);
+    return ::strcasecmp(host.get(), "ghcr.io") == 0;
+}
+
+fs::path fetch_bottle(const Package& pkg, const Package::Archive& archive,
+                      const fs::path& cache_dir) {
+    if (archive.url.empty() || is_ghcr_url(archive.url))
+        return fetch_ghcr_blob(ghcr_repo_path(pkg.name), archive.sha256, cache_dir);
+    return fetch_archive(archive.url, archive.sha256, cache_dir);
 }
 
 } // namespace
@@ -200,13 +221,7 @@ bool install_one(const Config& config, const Package& pkg) {
     auto cache_dir = config.cache / "archives";
     fs::create_directories(cache_dir);
 
-    fs::path archive_path;
-    if (archive.url.find("ghcr.io") != std::string::npos || archive.url.empty()) {
-        auto repo = ghcr_repo_path(pkg.name);
-        archive_path = fetch_ghcr_blob(repo, archive.sha256, cache_dir);
-    } else {
-        archive_path = fetch_archive(archive.url, archive.sha256, cache_dir);
-    }
+    const auto archive_path = fetch_bottle(pkg, archive, cache_dir);
 
     auto dest = package_path(config.store, pkg.name, pkg.version);
     auto tmp_dir = config.cache / ("tmp-extract-" + pkg.name + "-" + pkg.version);
@@ -538,9 +553,7 @@ std::optional<fs::path> prefetch_bottle(const Config& config, const Package& pkg
         return std::nullopt; // install_one refuses it; don't download it
     auto cache_dir = config.cache / "archives";
     fs::create_directories(cache_dir);
-    if (archive.url.find("ghcr.io") != std::string::npos || archive.url.empty())
-        return fetch_ghcr_blob(ghcr_repo_path(pkg.name), archive.sha256, cache_dir);
-    return fetch_archive(archive.url, archive.sha256, cache_dir);
+    return fetch_bottle(pkg, archive, cache_dir);
 }
 
 } // namespace den
