@@ -74,6 +74,21 @@ std::optional<InstalledPackage> which_package(const fs::path& store, const fs::p
 /// Filename of the receipt den writes at the root of a keg it poured or built.
 inline constexpr std::string_view kDenReceiptFilename = "DEN_RECEIPT.json";
 
+/// Written into a keg before it is renamed into the Cellar, and removed only
+/// after relocation and the receipt both succeed. A crash in between leaves
+/// this file, so the directory is not treated as installed. Homebrew kegs
+/// never have it; a receipt-less directory is still not den's to replace.
+inline constexpr std::string_view kPourIncompleteFilename = ".den-pour-incomplete";
+
+/// True when `keg` still carries the unfinished-pour marker.
+bool pour_is_incomplete(const fs::path& keg);
+
+/// Create the marker inside `keg` (the directory must already exist).
+void mark_pour_incomplete(const fs::path& keg);
+
+/// Remove the marker. Missing is success.
+void clear_pour_incomplete(const fs::path& keg);
+
 /// What den records about a keg it built from source (docs/source-builds.md,
 /// "Receipt"): the verified inputs, where the recipe came from, the
 /// toolchain, and the opt path the build baked in.

@@ -248,6 +248,63 @@ TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") 
     CHECK(after.find("\"refused\"") != std::string::npos);
     CHECK(after.find("\"accepted\"") == std::string::npos);
 }
+TEST_CASE("a keg marked unfinished is poured again instead of linked as installed") {
+    Tmp tmp("den-hunt-keg-");
+    auto prefix = tmp.path / "prefix";
+    auto store = prefix / "Cellar";
+    auto stage = tmp.path / "stage";
+    fs::create_directories(stage / "hello" / "1.0" / "bin");
+    write_bytes(stage / "hello" / "1.0" / "bin" / "hello", "relocated\n");
+    auto tarball = tmp.path / "hello-1.0.tar.gz";
+    auto tar = run_tool({"tar", "-czf", tarball.string(), "-C", stage.string(), "hello"});
+    REQUIRE(tar.exit_code == 0);
+    const auto sha = hash_file(tarball);
+
+    auto keg_file = store / "hello" / "1.0" / "bin" / "hello";
+    write_bytes(keg_file, "prefix=@@HOMEBREW_PREFIX@@\n");
+    write_bytes(store / "hello" / "1.0" / ".den-pour-incomplete", "1\n");
+
+    Package pkg;
+    pkg.name = "hello";
+    pkg.version = "1.0";
+    Package::Archive ar;
+    ar.url = "file:///nonexistent/hello-1.0.tar.gz";
+    ar.sha256 = sha;
+    ar.relocation = RelocationType::Portable;
+    pkg.archives["default"] = std::move(ar);
+
+    Config cfg;
+    cfg.den_home = tmp.path / "den";
+    cfg.cache = cfg.den_home / "cache";
+    cfg.store = store;
+    cfg.prefix = prefix;
+    cfg.homebrew_cellar = store;
+    fs::create_directories(cfg.cache / "archives");
+    fs::copy_file(tarball, cfg.cache / "archives" / (sha + ".tar.gz"));
+
+    CHECK(pour_formula_keg(cfg, pkg));
+    CHECK(slurp(keg_file).find("@@HOMEBREW_PREFIX@@") == std::string::npos);
+    CHECK(slurp(keg_file) == "relocated\n");
+    CHECK_FALSE(fs::exists(store / "hello" / "1.0" / ".den-pour-incomplete"));
+    CHECK(is_installed(store, "hello", "1.0"));
+}
+TEST_CASE("a receipt-less cellar directory is not treated as an unfinished den pour") {
+    Tmp tmp("den-hunt-legacy-");
+    auto store = tmp.path / "Cellar";
+    auto keg_file = store / "hello" / "1.0" / "bin" / "hello";
+    write_bytes(keg_file, "prefix=@@HOMEBREW_PREFIX@@\n");
+    Package pkg;
+    pkg.name = "hello";
+    pkg.version = "1.0";
+    Config cfg;
+    cfg.den_home = tmp.path / "den";
+    cfg.cache = cfg.den_home / "cache";
+    cfg.store = store;
+    cfg.prefix = tmp.path / "prefix";
+    CHECK_FALSE(pour_formula_keg(cfg, pkg));
+    CHECK(slurp(keg_file) == "prefix=@@HOMEBREW_PREFIX@@\n");
+    CHECK(is_installed(store, "hello", "1.0"));
+}
 TEST_CASE("write_daemon_state leaves the previous file when the new write is short") {
     Tmp tmp("den-hunt-state-");
     DaemonState good;

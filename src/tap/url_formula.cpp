@@ -1152,6 +1152,7 @@ fs::path install_url_formula(const Config& config, const Package& pkg) {
             throw UserError("cannot create Cellar directory '" + dest.parent_path().string() +
                             "': " + e.code().message());
         }
+        mark_pour_incomplete(keg_tmp);
         fs::rename(keg_tmp, dest);
     } catch (...) {
         cleanup();
@@ -1160,6 +1161,7 @@ fs::path install_url_formula(const Config& config, const Package& pkg) {
     cleanup();
 
     mark_keg_owned(dest, pkg.name, pkg.version, pkg.version_scheme);
+    clear_pour_incomplete(dest);
     ensure_prefix_opt_link(config.store, pkg.name, dest);
     return dest;
 }
