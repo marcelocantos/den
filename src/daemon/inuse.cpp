@@ -45,7 +45,7 @@ fs::path canonical_or_normal(const fs::path& p) {
 
 // Collect every regular file (following the directory tree, not symlinks out
 // of it) under a keg root. nullopt means the keg's tree could not be listed,
-// which is not the same as an empty keg. A failed entry mid-walk is skipped.
+// which is not the same as an empty keg.
 std::optional<std::vector<fs::path>> regular_files_under(const fs::path& keg_root) {
     std::vector<fs::path> files;
     std::error_code ec;
@@ -55,22 +55,17 @@ std::optional<std::vector<fs::path>> regular_files_under(const fs::path& keg_roo
     if (!exists)
         return files;
 
-    fs::recursive_directory_iterator it(keg_root, fs::directory_options::skip_permission_denied,
-                                        ec);
-    if (ec) {
-        SPDLOG_DEBUG("inuse: cannot iterate {}: {}", keg_root.string(), ec.message());
-        return std::nullopt;
-    }
+    fs::recursive_directory_iterator it(keg_root, ec);
     fs::recursive_directory_iterator end;
-    for (; it != end; it.increment(ec)) {
-        if (ec) {
-            SPDLOG_DEBUG("inuse: iteration error under {}: {}", keg_root.string(), ec.message());
-            ec.clear();
-            continue;
-        }
-        std::error_code sec;
-        if (it->is_regular_file(sec) && !sec)
+    for (; !ec && it != end; it.increment(ec)) {
+        if (it->is_regular_file(ec))
             files.push_back(it->path());
+        if (ec)
+            break;
+    }
+    if (ec) {
+        SPDLOG_DEBUG("inuse: cannot list all files under {}: {}", keg_root.string(), ec.message());
+        return std::nullopt;
     }
     return files;
 }
