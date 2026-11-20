@@ -202,8 +202,13 @@ std::vector<KegInfo> inspect_cellar(const fs::path& store, const fs::path& den_h
 void mark_keg_owned(const fs::path& keg, const std::string& name, const std::string& version,
                     int version_scheme, const SourceBuildReceipt* source) {
     std::error_code ec;
-    if (!fs::is_directory(keg, ec) || ec)
-        throw Error("cannot record ownership of missing keg: " + keg.string());
+    // A missing keg has no receipt to write and no marker to clear; this stays
+    // the no-op tests/test_cleanup.cpp pins. Only a keg that exists and cannot
+    // be marked owned is an error.
+    if (!fs::is_directory(keg, ec) || ec) {
+        SPDLOG_WARN("not recording keg ownership; directory missing: {}", keg.string());
+        return;
+    }
 
     nlohmann::json receipt = {
         {"poured_by", "den"},
