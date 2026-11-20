@@ -1,134 +1,169 @@
 // Copyright 2026 Marcelo Cantos
 // SPDX-License-Identifier: Apache-2.0
 
-// 🎯T58 — dependency oracle.
-//
-// The sample in tests/corpus/dep_oracle/ is a seeded draw of 400 formulae
-// from Homebrew's published formula list, plus every formula the existing
-// tests name. Reference dependencies are the build/runtime/optional/
-// recommended/test arrays from https://formulae.brew.sh/api/formula.json
-// at the tap commit recorded in reference.json. The Ruby next to each
-// entry is the formula file from that same commit, so the parser and the
-// oracle describe one snapshot.
-//
-// The test prints how many formulae the native parser matches exactly and
-// locks that count to baseline.txt. Raising the count is a deliberate
-// change to the baseline. Names are never removed from sample.txt.
-
+#include <archive.h>
+#include <archive_entry.h>
 #include <doctest.h>
 #include <nlohmann/json.hpp>
 
 #include "build/formula_parser.h"
+#include "download/sha256.h"
 
 #include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
 
-#ifdef DEN_CORPUS_DIR
-static constexpr const char* kCorpusDir = DEN_CORPUS_DIR;
-#else
-static constexpr const char* kCorpusDir = "";
-#endif
-
 namespace den {
 namespace {
 
-namespace fs = std::filesystem;
+using nlohmann::json;
+using Strings = std::vector<std::string>;
 
-std::string read_text(const fs::path& path) {
-    std::ifstream in(path);
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
+constexpr auto kSnapshotHash = "89748545b8c55996b6653ac96db1daf156701305e22ad855385a12e42d87554f";
+constexpr auto kSampleHash = "23dba38c9c1b473020ca62c9766aca559fdacaf11aa4525ce3ba4eeac18874cd";
+constexpr std::size_t kDrawSize = 400;
+const std::set<std::string> kSupplemental{
+    "gzip", "jq", "lz4", "openssl@3", "pcre2", "pigz", "tree", "wget", "xz",
+};
+
+std::string read_snapshot(const fs::path& path) {
+    std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(),
+                                                                  archive_read_free);
+    REQUIRE(reader);
+    REQUIRE(archive_read_support_filter_gzip(reader.get()) == ARCHIVE_OK);
+    REQUIRE(archive_read_support_format_raw(reader.get()) == ARCHIVE_OK);
+    INFO(path);
+    REQUIRE(archive_read_open_filename(reader.get(), path.c_str(), 65536) == ARCHIVE_OK);
+    archive_entry* entry = nullptr;
+    REQUIRE(archive_read_next_header(reader.get(), &entry) == ARCHIVE_OK);
+    std::string data;
+    std::array<char, 65536> buffer{};
+    la_ssize_t count;
+    while ((count = archive_read_data(reader.get(), buffer.data(), buffer.size())) > 0) {
+        data.append(buffer.data(), static_cast<std::size_t>(count));
+    }
+    REQUIRE(count == 0);
+    REQUIRE(hash_string(data) == kSnapshotHash);
+    return data;
 }
 
-std::vector<std::string> read_sample(const fs::path& path) {
-    std::vector<std::string> names;
+std::set<std::string> read_sample(const fs::path& path) {
     std::ifstream in(path);
-    std::string line;
-    while (std::getline(in, line)) {
-        auto hash = line.find('#');
-        if (hash != std::string::npos) {
-            line = line.substr(0, hash);
-        }
-        auto first = line.find_first_not_of(" \t\r\n");
-        if (first == std::string::npos) {
+    REQUIRE(in.is_open());
+    std::set<std::string> names;
+    std::string locked;
+    for (std::string line; std::getline(in, line);) {
+        if (line.empty() || line.starts_with('#'))
             continue;
-        }
-        auto last = line.find_last_not_of(" \t\r\n");
-        names.push_back(line.substr(first, last - first + 1));
+        REQUIRE(names.insert(line).second);
+        locked += line + '\n';
     }
+    REQUIRE(hash_string(locked) == kSampleHash);
+    REQUIRE(names.size() == kDrawSize + kSupplemental.size());
     return names;
 }
 
-std::vector<std::string> sorted_strings(const nlohmann::json& arr) {
-    std::vector<std::string> out;
-    if (!arr.is_array()) {
-        return out;
-    }
-    for (const auto& v : arr) {
-        out.push_back(v.get<std::string>());
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
-std::vector<std::string> sorted_copy(std::vector<std::string> v) {
-    std::sort(v.begin(), v.end());
-    return v;
-}
-
-fs::path oracle_dir() {
-    if (std::string(kCorpusDir).empty()) {
-        return {};
-    }
-    return fs::path(kCorpusDir).parent_path() / "dep_oracle";
+bool equal_phase(Strings actual, const json& expected_json) {
+    auto expected = expected_json.get<Strings>();
+    std::sort(expected.begin(), expected.end());
+    std::sort(actual.begin(), actual.end());
+    return actual == expected;
 }
 
 } // namespace
 
 TEST_SUITE("formula_dependency_oracle") {
+    TEST_CASE("stable dependency sets match the pinned Homebrew platform views") {
+        const auto root = fs::path(DEN_CORPUS_DIR).parent_path() / "dep_oracle";
+        const auto names = read_sample(root / "sample.txt");
+        const auto snapshot = json::parse(read_snapshot(root / "formula.json.gz"));
+        REQUIRE(snapshot.is_array());
 
-    TEST_CASE("native parser dependency sets match the pinned Homebrew JSON") {
-        auto root = oracle_dir();
-        if (root.empty() || !fs::exists(root / "reference.json")) {
-            MESSAGE("dependency oracle data is missing");
-            return;
+        std::set<std::string> platforms;
+        std::map<std::string, const json*> sample;
+        for (const auto& formula : snapshot) {
+            const auto name = formula.at("name").get<std::string>();
+            if (names.contains(name))
+                REQUIRE(sample.emplace(name, &formula).second);
+            for (const auto& [tag, variation] : formula.at("variations").items())
+                platforms.insert(tag);
         }
+        REQUIRE(sample.size() == names.size());
+        REQUIRE_FALSE(platforms.empty());
 
-        auto names = read_sample(root / "sample.txt");
-        REQUIRE(names.size() >= 400);
-
-        auto reference = nlohmann::json::parse(read_text(root / "reference.json"));
-        auto baseline_text = read_text(root / "baseline.txt");
-        int baseline = std::stoi(baseline_text);
-
-        int matched = 0;
-        for (const auto& name : names) {
+        std::size_t matched = 0;
+        std::size_t supplemental_matched = 0;
+        const bool verbose = std::getenv("DEN_DEP_ORACLE_VERBOSE") != nullptr;
+        for (const auto& [name, reference] : sample) {
             CAPTURE(name);
-            auto ruby_path = root / "formulae" / (name + ".rb");
-            REQUIRE_MESSAGE(fs::exists(ruby_path), "pinned formula source missing: " << ruby_path);
-            REQUIRE(reference["formulae"].contains(name));
+            const auto source_path = root / "formulae" / (name + ".rb");
+            std::ifstream source_file(source_path);
+            REQUIRE(source_file.is_open());
+            std::ostringstream source;
+            source << source_file.rdbuf();
+            const auto ruby = source.str();
+            REQUIRE(hash_string(ruby) ==
+                    reference->at("ruby_source_checksum").at("sha256").get<std::string>());
 
-            auto parsed = parse_formula(read_text(ruby_path), "/ORACLE_PREFIX/" + name, name);
-            const auto& expected = reference["formulae"][name];
-            bool same =
-                sorted_copy(parsed.build_deps) == sorted_strings(expected["build"]) &&
-                sorted_copy(parsed.runtime_deps) == sorted_strings(expected["runtime"]) &&
-                sorted_copy(parsed.optional_deps) == sorted_strings(expected["optional"]) &&
-                sorted_copy(parsed.recommended_deps) == sorted_strings(expected["recommended"]) &&
-                sorted_copy(parsed.test_deps) == sorted_strings(expected["test"]);
+            bool same = true;
+            for (const auto& tag : platforms) {
+                const auto& variations = reference->at("variations");
+                const auto variation = variations.find(tag);
+                const auto field = [&](const char* key) -> const json& {
+                    if (variation != variations.end() && variation->contains(key))
+                        return variation->at(key);
+                    return reference->at(key);
+                };
+                const auto actual = parse_formula(ruby, "/ORACLE_PREFIX/" + name, name);
+                std::vector<std::string> differences;
+                for (const auto& [key, group] :
+                     {std::pair{"build_dependencies", &actual.build_deps},
+                      std::pair{"dependencies", &actual.runtime_deps},
+                      std::pair{"optional_dependencies", &actual.optional_deps},
+                      std::pair{"recommended_dependencies", &actual.recommended_deps},
+                      std::pair{"test_dependencies", &actual.test_deps}}) {
+                    if (!equal_phase(*group, field(key)))
+                        differences.emplace_back(key);
+                }
+                if (!field("no_linkage_dependencies").empty())
+                    differences.emplace_back("no_linkage_dependencies");
+                // The native parser has no uses_from_macos representation yet.
+                // A declaration, including any version bound, cannot match empty output.
+                if (!field("uses_from_macos").empty() || !field("uses_from_macos_bounds").empty())
+                    differences.emplace_back("uses_from_macos");
+                if (!differences.empty()) {
+                    same = false;
+                    if (verbose)
+                        std::cout << name << ' ' << tag << ' ' << json(differences).dump() << '\n';
+                }
+            }
             if (same) {
-                ++matched;
+                if (kSupplemental.contains(name))
+                    ++supplemental_matched;
+                else
+                    ++matched;
             }
         }
 
-        std::cout << "dep oracle exact matches: " << matched << " / " << names.size() << "\n";
-        CHECK(matched == baseline);
+        std::ifstream baseline(root / "baseline.txt");
+        std::size_t expected, supplemental_expected;
+        REQUIRE(static_cast<bool>(baseline >> expected >> supplemental_expected));
+        std::string trailing;
+        CHECK_FALSE(static_cast<bool>(baseline >> trailing));
+        std::cout << "dep oracle exact matches: " << matched << " / " << kDrawSize << " seeded; "
+                  << supplemental_matched << " / " << kSupplemental.size() << " supplemental; "
+                  << platforms.size() << " platform views\n";
+        CHECK(matched == expected);
+        CHECK(supplemental_matched == supplemental_expected);
     }
 }
 
