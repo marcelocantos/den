@@ -395,6 +395,10 @@ end
         CHECK(p.test_deps == std::vector<std::string>{"pkgconf", "check"});
         CHECK(p.optional_deps == std::vector<std::string>{"extra"});
         CHECK(p.recommended_deps == std::vector<std::string>{"hint"});
+
+        auto linux = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_linux");
+        CHECK(std::find(linux.runtime_deps.begin(), linux.runtime_deps.end(), "systemd") !=
+              linux.runtime_deps.end());
     }
 
     TEST_CASE("conditional depends_on downgrades the formula to COMPLEX") {

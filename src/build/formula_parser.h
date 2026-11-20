@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace den {
@@ -70,7 +71,7 @@ struct ParsedFormula {
 };
 
 ParsedFormula parse_formula(const std::string& brew_cat_output, const std::string& prefix,
-                            const std::string& name);
+                            const std::string& name, std::string_view platform_tag = {});
 
 /// Human-readable name for a complexity verdict.
 const char* to_string(FormulaComplexity c);

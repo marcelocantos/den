@@ -416,10 +416,15 @@ std::string block_opener_kind(const std::string& line) {
     return line.substr(0, end);
 }
 
-bool frame_is_skipped(const std::string& kind, const std::string& opener) {
+bool frame_is_skipped(const std::string& kind, const std::string& opener,
+                      std::string_view platform_tag) {
     if (kind == "head" || kind == "bottle" || kind == "resource" || kind == "def" ||
-        kind == "patch" || kind == "on_linux" || kind == "on_intel")
+        kind == "patch" || kind == "on_intel")
         return true;
+    if (kind == "on_linux")
+        return !platform_tag.ends_with("_linux");
+    if (kind == "on_macos")
+        return platform_tag.ends_with("_linux");
     return opener.find(":or_older") != std::string::npos;
 }
 
@@ -609,7 +614,8 @@ bool take_macos_provided_dep(const std::string& line, ParsedFormula& result) {
     return true;
 }
 
-void extract_dependencies(const std::string& source, ParsedFormula& result) {
+void extract_dependencies(const std::string& source, ParsedFormula& result,
+                          std::string_view platform_tag) {
     struct Frame {
         std::string kind;
         std::string opener;
@@ -631,7 +637,7 @@ void extract_dependencies(const std::string& source, ParsedFormula& result) {
         bool skip = false;
         bool dynamic_scope = false;
         for (const auto& frame : stack) {
-            if (frame_is_skipped(frame.kind, frame.opener))
+            if (frame_is_skipped(frame.kind, frame.opener, platform_tag))
                 skip = true;
             if (frame.kind == "if" || frame.kind == "unless" || frame.kind == "case" ||
                 frame.kind == "while" || frame.kind == "until" || frame.kind == "for")
@@ -670,7 +676,7 @@ const char* to_string(FormulaComplexity c) {
 }
 
 ParsedFormula parse_formula(const std::string& brew_cat_output, const std::string& prefix,
-                            const std::string& name) {
+                            const std::string& name, std::string_view platform_tag) {
     ParsedFormula result;
     // Optimistic default: downgraded to Complex on any unhandled construct,
     // or left as Unsupported if the formula has no install body at all.
@@ -680,7 +686,7 @@ ParsedFormula parse_formula(const std::string& brew_cat_output, const std::strin
     // dependencies the published JSON lists. An unrecognised form sets
     // Complex here; a missing install body overwrites that with
     // Unsupported below.
-    extract_dependencies(brew_cat_output, result);
+    extract_dependencies(brew_cat_output, result, platform_tag);
     std::string lib = prefix + "/lib";
 
     // Extract source URL and SHA256.

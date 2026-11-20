@@ -154,7 +154,7 @@ TEST_SUITE("formula_dependency_oracle") {
                         return variation->at(key);
                     return reference->at(key);
                 };
-                const auto actual = parse_formula(ruby, "/ORACLE_PREFIX/" + name, name);
+                const auto actual = parse_formula(ruby, "/ORACLE_PREFIX/" + name, name, tag);
                 std::vector<std::string> differences;
                 for (const auto& [key, group] :
                      {std::pair{"build_dependencies", &actual.build_deps},
