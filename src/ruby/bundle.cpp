@@ -42,18 +42,22 @@ fs::path ensure_ruby_bundle_embedded(const fs::path& den_home) {
     // Lock to prevent concurrent unpacking.
     auto lock_path = den_home / "ruby.lock";
     fs::create_directories(den_home);
-    int fd = ::open(lock_path.c_str(), O_RDWR | O_CREAT, 0644);
-    if (fd < 0) {
+    struct UnpackLock {
+        int fd;
+        ~UnpackLock() {
+            if (fd >= 0)
+                ::close(fd);
+        }
+    } lock{::open(lock_path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644)};
+    if (lock.fd < 0) {
         throw InternalError("cannot create lock file: " + lock_path.string());
     }
-    ::flock(fd, LOCK_EX);
+    if (::flock(lock.fd, LOCK_EX) != 0)
+        throw InternalError("cannot lock file: " + lock_path.string());
 
     // Double-check after acquiring lock.
-    if (fs::exists(marker)) {
-        ::flock(fd, LOCK_UN);
-        ::close(fd);
+    if (fs::exists(marker))
         return ruby_dir;
-    }
 
     SPDLOG_INFO("unpacking embedded Ruby bundle to {}", ruby_dir.string());
 
@@ -65,6 +69,9 @@ fs::path ensure_ruby_bundle_embedded(const fs::path& den_home) {
         auto size = _den_ruby_bundle_size;
         f.write(reinterpret_cast<const char*>(_den_ruby_bundle_start),
                 static_cast<std::streamsize>(size));
+        f.close();
+        if (!f)
+            throw InternalError("cannot write Ruby archive: " + tmp_archive.string());
     }
 
     // Extract using libarchive (handles tar.zst natively).
@@ -85,8 +92,6 @@ fs::path ensure_ruby_bundle_embedded(const fs::path& den_home) {
     } catch (...) {
         std::error_code rec;
         fs::remove_all(ruby_dir, rec);
-        ::flock(fd, LOCK_UN);
-        ::close(fd);
         throw;
     }
 
@@ -103,9 +108,6 @@ fs::path ensure_ruby_bundle_embedded(const fs::path& den_home) {
         std::ofstream f(marker);
         f << "unpacked\n";
     }
-
-    ::flock(fd, LOCK_UN);
-    ::close(fd);
 
     SPDLOG_INFO("Ruby bundle unpacked ({} files)",
                 std::distance(fs::recursive_directory_iterator(ruby_dir),

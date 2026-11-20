@@ -16,6 +16,7 @@
 #include "download/sha256.h"
 #include "provider/exec.h"
 #include "provider/homebrew_provider.h"
+#include "ruby/bundle.h"
 #include "selfupdate/selfupdate.h"
 #include "settings/settings.h"
 #include "store/store.h"
@@ -31,6 +32,7 @@
 #include <fstream>
 #include <signal.h>
 #include <string>
+#include <sys/file.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -227,20 +229,36 @@ TEST_CASE("relocate_ruby keeps bytes around a shorter prefix") {
 
 TEST_CASE("relocate_ruby fails closed when the new prefix is longer") {
     const std::string original = "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2";
-    fs::path ruby_dir = fs::path("/tmp") / std::string(80, 'L');
-    struct Cleanup {
-        fs::path p;
-        ~Cleanup() {
-            std::error_code ec;
-            fs::remove_all(p, ec);
-        }
-    } cleanup{ruby_dir};
-    fs::remove_all(ruby_dir);
+    Tmp tmp("den-hunt-ruby-");
+    auto ruby_dir = tmp.path / std::string(80, 'L');
     auto bin = ruby_dir / "ruby" / "bin" / "ruby";
     write_bytes(bin, original);
     CHECK_THROWS_AS(relocate_ruby(ruby_dir, original), Error);
     CHECK(slurp(bin) == original);
 }
+
+#ifdef __APPLE__
+TEST_CASE("failed Ruby bundle unpack releases the lock for a retry") {
+    Tmp tmp("den-hunt-bundle-");
+    auto home = tmp.path / std::string(80, 'L');
+    auto archive = home / "cache" / "ruby-bundle.tar.zst";
+    fs::create_directories(archive);
+    CHECK_THROWS(ensure_ruby_bundle(home));
+    CHECK_FALSE(fs::exists(home / "ruby" / ".unpacked"));
+    int fd = ::open((home / "ruby.lock").c_str(), O_RDWR);
+    REQUIRE(fd >= 0);
+    int locked = ::flock(fd, LOCK_EX | LOCK_NB);
+    ::close(fd);
+    CHECK(locked == 0);
+}
+
+TEST_CASE("failed Ruby relocation leaves no unpacked marker") {
+    Tmp tmp("den-hunt-bundle-");
+    auto home = tmp.path / std::string(80, 'L');
+    CHECK_THROWS_WITH(ensure_ruby_bundle(home), doctest::Contains("longer than original"));
+    CHECK_FALSE(fs::exists(home / "ruby" / ".unpacked"));
+}
+#endif
 
 TEST_CASE("tap_add does not replace an unreadable config.json with defaults") {
     Tmp tmp("den-hunt-cfg-");
