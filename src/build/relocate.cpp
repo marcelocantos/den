@@ -45,9 +45,21 @@ void write_file(const fs::path& path, const std::string& content) {
     {
         std::ofstream f(tmp, std::ios::binary);
         f.write(content.data(), static_cast<std::streamsize>(content.size()));
+        f.flush();
+        if (!f) {
+            std::error_code ec;
+            fs::remove(tmp, ec);
+            throw Error("failed to write " + path.string());
+        }
     }
-    fs::rename(tmp, path);
-    fs::permissions(path, perms);
+    std::error_code ec;
+    fs::rename(tmp, path, ec);
+    if (ec) {
+        std::error_code rec;
+        fs::remove(tmp, rec);
+        throw Error("failed to replace " + path.string() + ": " + ec.message());
+    }
+    fs::permissions(path, perms, ec);
 }
 
 /// Check if a file is likely a text file (no null bytes in first 8KB).
@@ -78,24 +90,25 @@ bool replace_all(std::string& s, const std::string& from, const std::string& to)
     return changed;
 }
 
-/// Replace a string in binary data, null-padding if the replacement
-/// is shorter. The replacement must be <= the original length.
+/// Overwrite `from` with `to` in place and NUL-pad the leftover span.
+/// `string::replace` would slide the bytes after the match forward, so the
+/// pad would land on them (or past size()) and the file would shrink.
+/// The replacement must be <= the original length; a longer one is refused
+/// and the buffer is left unchanged.
 bool replace_binary(std::string& data, const std::string& from, const std::string& to) {
-    if (to.size() > from.size()) {
-        SPDLOG_WARN("binary replacement '{}' -> '{}' would grow — skipping", from, to);
+    if (from.empty() || to.size() > from.size()) {
+        if (to.size() > from.size())
+            SPDLOG_WARN("binary replacement '{}' -> '{}' would grow — skipping", from, to);
         return false;
     }
 
     bool changed = false;
     size_t pos = 0;
     while ((pos = data.find(from, pos)) != std::string::npos) {
-        // Replace the old string with the new one, null-pad the rest.
-        data.replace(pos, from.size(), to);
-        // Null-pad the remaining bytes.
-        for (size_t i = to.size(); i < from.size(); ++i) {
+        std::copy(to.begin(), to.end(), data.begin() + static_cast<std::ptrdiff_t>(pos));
+        for (size_t i = to.size(); i < from.size(); ++i)
             data[pos + i] = '\0';
-        }
-        pos += from.size(); // Skip past the full original length.
+        pos += from.size();
         changed = true;
     }
     return changed;
@@ -985,10 +998,9 @@ void relocate_ruby(const fs::path& ruby_dir, const std::string& original_prefix)
     auto new_prefix = ruby_dir.string();
 
     if (new_prefix.size() > original_prefix.size()) {
-        SPDLOG_ERROR("new Ruby prefix ({}) is longer than original ({}) — cannot relocate binary",
-                     new_prefix, original_prefix);
-        SPDLOG_ERROR("try installing den to a shorter path");
-        return;
+        throw Error("new Ruby prefix (" + new_prefix + ") is longer than original (" +
+                    original_prefix +
+                    ") — cannot relocate binary; try installing den to a shorter path");
     }
 
     // Relocate the Ruby binary itself.

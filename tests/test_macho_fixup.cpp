@@ -41,7 +41,9 @@ namespace {
 struct FxTmp {
     fs::path path;
     FxTmp() {
-        auto tmpl = (fs::temp_directory_path() / "den-fixup-XXXXXX").string();
+        // /tmp, not the user temp dir: that path plus "/home/ruby" is longer
+        // than the baked portable-ruby prefix, so relocate_ruby cannot pad it.
+        auto tmpl = (fs::path("/tmp") / "den-fixup-XXXXXX").string();
         char* p = ::mkdtemp(tmpl.data());
         REQUIRE(p != nullptr);
         path = fs::canonical(p);
