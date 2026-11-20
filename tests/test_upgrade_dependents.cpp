@@ -419,7 +419,8 @@ TEST_SUITE("upgrade_dependents") {
             ::usleep(100'000);
             // Some CI hosts lack a working detector (no lsof); the
             // version_change-level test above covers the logic there.
-            const bool detected = !files_in_use_under(app_bin.parent_path().parent_path()).empty();
+            const auto held = files_in_use_under(app_bin.parent_path().parent_path());
+            const bool detected = held.probe == InUseProbe::InUse;
             auto res = run_upgrade_pass(cfg.store, cfg.den_home, state, apply);
             ::close(sync[1]);
             int status = 0;

@@ -17,18 +17,31 @@ namespace fs = std::filesystem;
 //   - macOS: parses `lsof` output.
 //   - Linux: scans /proc/<pid>/maps (and the per-pid fd table).
 //
-// Both helpers are defensive: a missing tool, a permission error, or a
-// process that exits mid-scan is treated as "not detectably in use" rather
-// than throwing — the caller decides what to do with the (possibly empty)
-// answer.
+// is_file_in_use stays a bool: a missing tool or a probe that did not run
+// returns false. files_in_use_under does not. An upgrade must tell "nothing
+// is open" apart from "the probe never ran", or it will replace a keg it
+// could not check.
+
+/// Result of a keg-wide in-use probe.
+enum class InUseProbe {
+    NotInUse, // the probe ran and found nothing open
+    InUse,    // the probe ran and found open files
+    Unknown,  // the probe did not run (missing tool, or the keg could not be listed)
+};
+
+struct FilesInUse {
+    InUseProbe probe = InUseProbe::NotInUse;
+    std::vector<fs::path> files;
+};
 
 /// Return true if any live process currently holds the given file open.
 /// Returns false for a nonexistent path or when detection is unavailable.
 bool is_file_in_use(const fs::path& file);
 
-/// Scan a Cellar keg root (e.g. <cellar>/openssl/3.2.0) and return the set of
-/// regular files under it that are currently held open by a live process.
-/// Returns an empty vector if the keg root does not exist or nothing is held.
-std::vector<fs::path> files_in_use_under(const fs::path& keg_root);
+/// Scan a Cellar keg root (e.g. <cellar>/openssl/3.2.0).
+/// A missing keg or a keg with no regular files is NotInUse. A keg that
+/// exists but cannot be listed, or a detector that cannot be started, is
+/// Unknown. Skipping another user's unreadable process is not Unknown.
+FilesInUse files_in_use_under(const fs::path& keg_root);
 
 } // namespace den
