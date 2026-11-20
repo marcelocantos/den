@@ -6,10 +6,12 @@
 // large casks (flutter is 2.27 GB) could never install, and the cap hit was
 // reported as libcurl's generic "Failure when receiving data from the peer".
 
+#include "core/config.h"
 #include "core/error.h"
 #include "download/fetch.h"
 #include "download/http.h"
 #include "download/sha256.h"
+#include "provider/homebrew_provider.h"
 
 #include <curl/curl.h>
 #include <doctest.h>
@@ -114,6 +116,39 @@ TEST_SUITE("download::streaming") {
 }
 
 TEST_SUITE("download::fetch_archive") {
+    TEST_CASE("Homebrew prefetch selects the registry only by its exact host") {
+        TempDir tmp;
+        Config cfg;
+        cfg.cache = tmp.path / "cache";
+        cfg.store = tmp.path / "Cellar";
+        cfg.arch = Arch::Arm64;
+        cfg.macos_version = MacOsVersion{15, 0};
+        Package pkg;
+        pkg.name = "fixture";
+        pkg.version = "1";
+        auto& archive = pkg.archives["arm64_sequoia"];
+        const auto src = tmp.path / "ghcr.io-payload.zip";
+        std::ofstream(src) << "fixture";
+        archive.url = file_url(src);
+        const auto local = prefetch_bottle(cfg, pkg);
+        REQUIRE(local);
+        CHECK(hash_file(*local) == hash_file(src));
+
+        // Generic cached downloads give these offline controls without DNS.
+        for (const std::string url : {"https://ghcr.io.example.test/payload.zip",
+                                      "https://ghcr.io@example.test/payload.zip",
+                                      "https://example.test/payload.zip?source=ghcr.io"}) {
+            CAPTURE(url);
+            archive.url = url;
+            const auto cached = cfg.cache / "archives" / ("nocheck-" + hash_string(url) + ".zip");
+            std::ofstream(cached) << "fixture";
+            CHECK(prefetch_bottle(cfg, pkg) == cached);
+        }
+
+        archive.url = "https://ghcr.io/v2/homebrew/core/fixture/blobs/sha256:";
+        CHECK(error_of([&] { prefetch_bottle(cfg, pkg); }).starts_with("GHCR blob for "));
+    }
+
     TEST_CASE("fetch_archive accepts an archive larger than the old 500 MiB cap") {
         TempDir tmp;
         fs::path src = tmp.path / "large.zip";
