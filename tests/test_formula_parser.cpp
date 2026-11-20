@@ -433,6 +433,24 @@ end
         CHECK(p.runtime_deps.empty());
         CHECK(p.build_deps.empty());
     }
+
+    TEST_CASE("dynamic names, tags and class-body conditionals require Ruby") {
+        for (const auto* declaration : {
+                 "depends_on \"#{dynamic_name}\"",
+                 "depends_on \"tool\" => [:build, dynamic_tag]",
+                 "depends_on \"tool\" :build",
+                 "if option\n    depends_on \"one\"\n  else\n    depends_on \"two\"\n  end",
+             }) {
+            CAPTURE(declaration);
+            const auto source = std::string("class Fake < Formula\n  ") + declaration +
+                                "\n  def install\n    system \"make\"\n  end\nend\n";
+            const auto parsed = parse_formula(source, "/prefix", "fake");
+            CHECK(parsed.complexity == FormulaComplexity::Complex);
+            CHECK(has_marker(parsed, "depends_on"));
+            CHECK(parsed.build_deps.empty());
+            CHECK(parsed.runtime_deps.empty());
+        }
+    }
 }
 
 } // namespace den

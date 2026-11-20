@@ -513,17 +513,17 @@ bool parse_tag_list(std::string tail, std::vector<std::string>& tags) {
     auto close = tail.rfind(']');
     if (close == std::string::npos || !trim_ws(tail.substr(close + 1)).empty())
         return false;
-    auto inner = tail.substr(1, close - 1);
-    for (size_t i = 0; i < inner.size(); ++i) {
-        if (inner[i] != ':')
-            continue;
-        size_t end = i + 1;
-        while (end < inner.size() &&
-               ((inner[end] >= 'a' && inner[end] <= 'z') || inner[end] == '_'))
-            ++end;
-        if (end > i + 1)
-            tags.push_back(inner.substr(i + 1, end - i - 1));
-        i = end;
+    auto inner = trim_ws(tail.substr(1, close - 1));
+    while (!inner.empty()) {
+        const auto comma = inner.find(',');
+        auto token = trim_ws(inner.substr(0, comma));
+        std::string tag;
+        if (!token.starts_with(':') || !parse_single_tag(token, tag))
+            return false;
+        tags.push_back(std::move(tag));
+        if (comma == std::string::npos)
+            break;
+        inner = trim_ws(inner.substr(comma + 1));
     }
     return !tags.empty();
 }
@@ -549,24 +549,31 @@ bool record_dep_tags(ParsedFormula& result, const std::string& name,
 // the published JSON would have included.
 bool take_depends_line(const std::string& line, ParsedFormula& result) {
     constexpr std::string_view kKeyword = "depends_on";
-    if (!line.starts_with(kKeyword))
+    if (!starts_with_word(line, "depends_on"))
         return false;
     auto rest = trim_ws(line.substr(kKeyword.size()));
-    if (symbol_requirement(rest) || keyword_requirement(rest))
-        return false;
     if (has_dep_modifier(rest))
         return true;
+    if (symbol_requirement(rest) || keyword_requirement(rest))
+        return false;
     if (rest.empty() || rest[0] != '"')
         return true;
     auto close = rest.find('"', 1);
     if (close == std::string::npos)
         return true;
     auto name = rest.substr(1, close - 1);
+    if (name.empty() ||
+        name.find_first_not_of(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./@+-") !=
+            std::string::npos)
+        return true;
     auto tail = trim_ws(rest.substr(close + 1));
     if (tail.empty()) {
         add_unique_dep(result.runtime_deps, name);
         return false;
     }
+    if (!tail.starts_with("=>"))
+        return true;
     std::string tag;
     if (parse_single_tag(tail, tag))
         return !record_dep_tags(result, name, {tag});
@@ -596,11 +603,16 @@ void extract_dependencies(const std::string& source, ParsedFormula& result) {
             continue;
         }
         bool skip = false;
+        bool dynamic_scope = false;
         for (const auto& frame : stack) {
             if (frame_is_skipped(frame.kind, frame.opener))
                 skip = true;
+            if (frame.kind == "if" || frame.kind == "unless" || frame.kind == "case" ||
+                frame.kind == "while" || frame.kind == "until" || frame.kind == "for")
+                dynamic_scope = true;
         }
-        if (!skip && take_depends_line(line, result)) {
+        if (!skip && (dynamic_scope ? starts_with_word(line, "depends_on")
+                                    : take_depends_line(line, result))) {
             result.complexity_markers.push_back({"depends_on", line_no, line});
             result.complexity = FormulaComplexity::Complex;
         }
