@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace den {
@@ -40,6 +41,14 @@ struct ComplexityMarker {
     std::string detail;    ///< the offending line, trimmed
 };
 
+struct MacOSProvidedDependency {
+    std::string name;
+    std::vector<std::string> tags;
+    std::string since;
+
+    bool operator==(const MacOSProvidedDependency&) const = default;
+};
+
 struct ParsedFormula {
     FormulaComplexity complexity = FormulaComplexity::Unsupported;
     std::vector<ComplexityMarker> complexity_markers;
@@ -47,10 +56,20 @@ struct ParsedFormula {
     std::string source_sha256;
     std::vector<std::string> env_settings;   // "KEY=value" strings
     std::vector<std::string> build_commands; // shell commands to run
+    // Stable class-body dependencies, in source order. A platform tag
+    // selects the applicable blocks. Unrecognised forms mark the formula
+    // Complex. :no_linkage alone also counts as a runtime dependency.
+    std::vector<std::string> build_deps;
+    std::vector<std::string> runtime_deps;
+    std::vector<std::string> optional_deps;
+    std::vector<std::string> recommended_deps;
+    std::vector<std::string> test_deps;
+    std::vector<std::string> no_linkage_deps;
+    std::vector<MacOSProvidedDependency> uses_from_macos;
 };
 
 ParsedFormula parse_formula(const std::string& brew_cat_output, const std::string& prefix,
-                            const std::string& name);
+                            const std::string& name, std::string_view platform_tag = {});
 
 /// Human-readable name for a complexity verdict.
 const char* to_string(FormulaComplexity c);

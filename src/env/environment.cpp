@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <set>
 #include <vector>
@@ -93,6 +94,38 @@ compute_versioned_skips(const std::map<std::string, std::string>& homebrew_resol
         }
     }
     return skip;
+}
+
+/// Remove symlinks under `dir` (recursively, so nested `opt/<module path>`
+/// links are found) whose target sits at `prefix` or inside it. Used when
+/// the package directory is already gone and `unlink_package` cannot walk it.
+uint32_t remove_symlinks_with_prefix(const fs::path& dir, const std::string& prefix) {
+    uint32_t count = 0;
+    std::error_code ec;
+    if (prefix.empty() || fs::symlink_status(dir, ec).type() != fs::file_type::directory) {
+        return count;
+    }
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        std::error_code sym_ec;
+        if (entry.is_symlink(sym_ec)) {
+            auto target = fs::read_symlink(entry.path(), sym_ec);
+            if (!sym_ec) {
+                auto text = target.string();
+                if (text == prefix || text.starts_with(prefix + "/")) {
+                    std::error_code rm_ec;
+                    fs::remove(entry.path(), rm_ec);
+                    if (!rm_ec) {
+                        ++count;
+                    }
+                }
+            }
+            continue;
+        }
+        if (entry.is_directory(ec)) {
+            count += remove_symlinks_with_prefix(entry.path(), prefix);
+        }
+    }
+    return count;
 }
 
 /// Create just the `opt/<name>` symlink for a package that's resolved but
@@ -213,8 +246,25 @@ uint32_t materialise(const fs::path& den_home, const fs::path& store, const std:
     auto linked_dir = dir / ".den" / "linked";
     std::error_code scan_ec;
     if (fs::is_directory(linked_dir, scan_ec)) {
-        for (const auto& entry : fs::directory_iterator(linked_dir, scan_ec)) {
-            auto pkg_name = entry.path().filename().string();
+        // Module paths are stored as nested files (honnef.co/go/.../staticcheck@),
+        // so a one-level scan would miss them and leave env bin/ symlinks behind.
+        std::vector<std::string> linked_names;
+        std::function<void(const fs::path&)> walk_linked = [&](const fs::path& current) {
+            for (const auto& entry : fs::directory_iterator(current, scan_ec)) {
+                auto kind = entry.symlink_status(scan_ec).type();
+                if (kind == fs::file_type::directory) {
+                    walk_linked(entry.path());
+                } else if (kind == fs::file_type::regular) {
+                    auto name = entry.path().lexically_relative(linked_dir).generic_string();
+                    if (name.contains('/') && name.ends_with('@'))
+                        name.pop_back();
+                    if (is_valid_package_name(name))
+                        linked_names.push_back(std::move(name));
+                }
+            }
+        };
+        walk_linked(linked_dir);
+        for (const auto& pkg_name : linked_names) {
             if (manifest_names.count(pkg_name)) {
                 continue; // still in manifest, nothing to do
             }
@@ -244,38 +294,27 @@ uint32_t materialise(const fs::path& den_home, const fs::path& store, const std:
                 break;
             }
             if (!unlinked) {
-                // Package is no longer on disk; the keg is gone so we can't
-                // call unlink_package (it would enumerate the keg's contents
-                // to know what to remove).  Instead, scan the env's subdirs
-                // for symlinks whose target sits under the Cellar/<pkg_name>/
-                // prefix and remove those — they're now-dangling pointers
-                // into the deleted keg.
-                auto pkg_prefix = (store / pkg_name).string();
-                for (const auto& subdir : {"bin", "opt", "lib", "include", "share"}) {
-                    auto sub = dir / subdir;
-                    std::error_code dir_ec;
-                    if (!fs::is_directory(sub, dir_ec)) {
+                // The provider already deleted its files, so unlink_package
+                // cannot walk them. Drop env symlinks whose target was inside
+                // that package root (Cellar keg or providers/<eco>/<name>/<ver>,
+                // including a nested opt/<module path> link).
+                for (auto* prov : registry.all()) {
+                    if (!prov) {
                         continue;
                     }
-                    for (const auto& link_entry : fs::directory_iterator(sub, dir_ec)) {
-                        std::error_code sym_ec;
-                        if (!fs::is_symlink(link_entry, sym_ec)) {
-                            continue;
-                        }
-                        auto target = fs::read_symlink(link_entry, sym_ec);
-                        if (sym_ec) {
-                            continue;
-                        }
-                        if (target.string().starts_with(pkg_prefix)) {
-                            std::error_code rm_link_ec;
-                            fs::remove(link_entry.path(), rm_link_ec);
-                            SPDLOG_INFO("removed dangling symlink {} -> {}",
-                                        link_entry.path().string(), target.string());
-                        }
+                    auto prefix = prov->package_root(cfg, pkg_name, *stale_version).string();
+                    uint32_t removed = 0;
+                    for (const auto* subdir : {"bin", "sbin", "opt", "lib", "include", "share"})
+                        removed += remove_symlinks_with_prefix(dir / subdir, prefix);
+                    if (removed) {
+                        SPDLOG_INFO("removed {} dangling symlink(s) for '{}'", removed, pkg_name);
                     }
                 }
+                auto cellar_prefix = (store / pkg_name).string();
+                for (const auto* subdir : {"bin", "sbin", "opt", "lib", "include", "share"})
+                    remove_symlinks_with_prefix(dir / subdir, cellar_prefix);
                 std::error_code rm_ec;
-                fs::remove(entry.path(), rm_ec);
+                fs::remove(linked_dir / package_storage_name(pkg_name), rm_ec);
                 SPDLOG_INFO("cleared stale linked-version record for '{}' (store entry gone)",
                             pkg_name);
             }

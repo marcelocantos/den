@@ -70,7 +70,7 @@ optional knobs that nominate packages for the expanded feature steps:
 | `TAP_PKG`  | no       | (unset) | Formula in `TAP_NAME` to build from source. Unset → SKIP. |
 | `PY_PKG`   | no       | `cowsay` | Package installed via the `pip` provider. |
 | `NODE_PKG` | no       | `is-thirteen` | Package installed via the `npm` provider. |
-| `GO_PKG`   | no       | `github.com/rakyll/hey@latest` | Module installed via the `go` provider. |
+| `GO_PKG`   | no       | `honnef.co/go/tools/cmd/staticcheck@latest` | Module installed via the `go` provider. |
 | `CARGO_PKG`| no       | `ripgrep` | Crate installed via the `cargo` provider. |
 | `MIGRATE_SMOKE` | no  | auto-detected | Path to `scripts/migrate-smoke.sh`. Auto-resolved from a checkout. |
 | `RUN_DEEP_MIGRATE` | no | `0` | Set to `1` to additionally run the full `migrate-smoke.sh` (real migration + Cellar byte-identity + idempotency). Off by default because it snapshots the whole Cellar twice and is slow on large installs. |

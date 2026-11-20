@@ -209,7 +209,7 @@ BuildRecipe extract_build_recipe(const PackageIndex& idx, const std::string& nam
 fs::path build_from_source(const Config& config, const PackageIndex& idx, const std::string& name,
                            const std::string& version) {
     // Validate before any store path, shell, or brew fallback uses the name.
-    if (!is_valid_package_name(name)) {
+    if (name.contains('/') || !is_valid_package_name(name)) {
         throw UserError("invalid package name: " + name);
     }
 
@@ -363,7 +363,9 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx, const 
     int rc = 0;
     bool used_formula = false;
     if (!formula_source.empty()) {
-        auto parsed = parse_formula(formula_source, dest.string(), name);
+        const auto platform_tags = bottle_tag_candidates(config.arch, config.macos_version);
+        auto parsed = parse_formula(formula_source, dest.string(), name,
+                                    platform_tags.empty() ? "" : platform_tags.front());
 
         if (parsed.complexity != FormulaComplexity::Simple) {
             // Soundness invariant: never use parser output for a formula

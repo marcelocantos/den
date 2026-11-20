@@ -9,6 +9,7 @@
 
 #include <fstream>
 #include <regex>
+#include <string_view>
 
 namespace den {
 
@@ -94,13 +95,51 @@ bool is_valid_package_name(const std::string& name) {
     if (name.empty()) {
         return false;
     }
-    // Reject path traversal.
-    if (name.find("..") != std::string::npos) {
+    // Reject path traversal and empty segments. ".." is rejected as a
+    // substring so "foo/../../etc" cannot escape the parent directory.
+    if (name.find("..") != std::string::npos || name.find("//") != std::string::npos) {
         return false;
     }
-    // Versioned formulae like python@3.12 use dots after @.
-    static const std::regex pattern(R"([a-zA-Z0-9_][a-zA-Z0-9_.+\-]*(@[a-zA-Z0-9][a-zA-Z0-9.]*)?)");
-    return std::regex_match(name, pattern);
+    if (name.front() == '/' || name.back() == '/' || name.back() == '@') {
+        return false;
+    }
+    // '/' separates Go module path segments. One optional @version suffix
+    // covers Homebrew (`python@3.12`) and Go (`module@v0.7.0`, `@latest`,
+    // pseudo-versions with '-' and '+').
+    static const std::regex pattern(
+        R"([a-zA-Z0-9_][a-zA-Z0-9_.+\-/]*(@[a-zA-Z0-9][a-zA-Z0-9._+\-]*)?)");
+    if (!std::regex_match(name, pattern)) {
+        return false;
+    }
+    std::string_view path(name);
+    auto at = path.find('@');
+    if (at != std::string_view::npos) {
+        path = path.substr(0, at);
+    }
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        auto slash = path.find('/', start);
+        auto seg = path.substr(start, slash == std::string_view::npos ? std::string_view::npos
+                                                                      : slash - start);
+        if (seg.empty() || seg == "." || seg == "..") {
+            return false;
+        }
+        if (slash == std::string_view::npos) {
+            break;
+        }
+        start = slash + 1;
+    }
+    return true;
+}
+
+std::string package_storage_name(const std::string& name) {
+    if (!is_valid_package_name(name))
+        throw UserError("invalid package name: " + name);
+    // End a qualified key in a component that cannot also be a module
+    // path segment. The optional @version already provides that boundary.
+    if (name.contains('/') && !name.contains('@'))
+        return name + "@";
+    return name;
 }
 
 uint32_t link_package(const fs::path& pkg_path, const fs::path& env_dir, const std::string& name,
@@ -121,10 +160,11 @@ uint32_t link_package(const fs::path& pkg_path, const fs::path& env_dir, const s
         count += link_tree(src, dst);
     }
 
-    // Create opt/<name> symlink.
+    // Create opt/<name> symlink. A module path nests under opt/.
     auto opt_dir = env_dir / "opt";
     fs::create_directories(opt_dir);
-    auto opt_link = opt_dir / name;
+    auto opt_link = opt_dir / package_storage_name(name);
+    fs::create_directories(opt_link.parent_path());
     std::error_code ec;
     if (fs::exists(opt_link, ec)) {
         fs::remove(opt_link, ec);
@@ -154,8 +194,8 @@ uint32_t unlink_package(const fs::path& pkg_path, const fs::path& env_dir, const
         count += unlink_tree(src, dst);
     }
 
-    // Remove opt/<name> symlink.
-    auto opt_link = env_dir / "opt" / name;
+    // Remove opt/<name> symlink. Module paths are nested under opt/.
+    auto opt_link = env_dir / "opt" / package_storage_name(name);
     std::error_code ec;
     if (fs::is_symlink(opt_link, ec)) {
         fs::remove(opt_link, ec);
@@ -164,8 +204,8 @@ uint32_t unlink_package(const fs::path& pkg_path, const fs::path& env_dir, const
         }
     }
 
-    // Remove linked version record.
-    auto linked_file = env_dir / ".den" / "linked" / name;
+    // Remove linked version record. Module paths are nested files.
+    auto linked_file = env_dir / ".den" / "linked" / package_storage_name(name);
     if (fs::exists(linked_file, ec)) {
         fs::remove(linked_file, ec);
     }
@@ -183,7 +223,8 @@ void record_linked_version(const fs::path& env_dir, const std::string& name,
     auto linked_dir = env_dir / ".den" / "linked";
     fs::create_directories(linked_dir);
 
-    auto path = linked_dir / name;
+    auto path = linked_dir / package_storage_name(name);
+    fs::create_directories(path.parent_path());
     std::ofstream out(path, std::ios::trunc);
     if (!out) {
         throw InternalError("failed to write linked version: " + path.string());
@@ -192,7 +233,10 @@ void record_linked_version(const fs::path& env_dir, const std::string& name,
 }
 
 std::optional<std::string> linked_version(const fs::path& env_dir, const std::string& name) {
-    auto path = env_dir / ".den" / "linked" / name;
+    if (!is_valid_package_name(name)) {
+        return std::nullopt;
+    }
+    auto path = env_dir / ".den" / "linked" / package_storage_name(name);
     std::ifstream in(path);
     if (!in) {
         return std::nullopt;
