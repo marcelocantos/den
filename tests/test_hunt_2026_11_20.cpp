@@ -1,0 +1,168 @@
+// Copyright 2026 Marcelo Cantos
+// SPDX-License-Identifier: Apache-2.0
+
+// Reproductions for docs/audits/defect-hunt-2026-11-20.md. Each case is the
+// desired behaviour; it fails on the tree the hunt read.
+
+#include <doctest.h>
+
+#include "build/relocate.h"
+#include "core/config.h"
+#include "core/error.h"
+#include "daemon/daemon.h"
+#include "daemon/inuse.h"
+#include "daemon/upgrade_pass.h"
+#include "download/archive.h"
+#include "download/sha256.h"
+#include "provider/exec.h"
+#include "provider/homebrew_provider.h"
+#include "selfupdate/selfupdate.h"
+#include "settings/settings.h"
+#include "store/store.h"
+#include "supervisor/supervisor.h"
+#include "tap/tap.h"
+#include "trust/degraded_installs.h"
+
+#include <archive.h>
+#include <archive_entry.h>
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <signal.h>
+#include <string>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+namespace fs = std::filesystem;
+using namespace den;
+
+namespace {
+
+struct Tmp {
+    fs::path path;
+    explicit Tmp(std::string prefix) {
+        path = fs::temp_directory_path() /
+               (prefix + std::to_string(::getpid()) + "-" +
+                std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(path);
+    }
+    ~Tmp() {
+        std::error_code ec;
+        fs::remove_all(path, ec);
+    }
+    Tmp(const Tmp&) = delete;
+    Tmp& operator=(const Tmp&) = delete;
+};
+
+std::string slurp(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+void write_bytes(const fs::path& p, const std::string& body) {
+    fs::create_directories(p.parent_path());
+    std::ofstream out(p, std::ios::binary);
+    out << body;
+}
+
+/// One regular member. gzip false writes an uncompressed ustar.
+fs::path write_member(const fs::path& out, const std::string& name, const std::string& body,
+                      bool gzip) {
+    struct archive* a = archive_write_new();
+    if (gzip)
+        archive_write_add_filter_gzip(a);
+    archive_write_set_format_pax_restricted(a);
+    REQUIRE(archive_write_open_filename(a, out.c_str()) == ARCHIVE_OK);
+    struct archive_entry* ae = archive_entry_new();
+    archive_entry_set_pathname(ae, name.c_str());
+    archive_entry_set_filetype(ae, AE_IFREG);
+    archive_entry_set_perm(ae, 0644);
+    archive_entry_set_size(ae, static_cast<la_int64_t>(body.size()));
+    REQUIRE(archive_write_header(a, ae) == ARCHIVE_OK);
+    REQUIRE(archive_write_data(a, body.data(), body.size()) == static_cast<la_ssize_t>(body.size()));
+    archive_entry_free(ae);
+    REQUIRE(archive_write_close(a) == ARCHIVE_OK);
+    archive_write_free(a);
+    return out;
+}
+
+fs::path truncate_to(const fs::path& src, const fs::path& dest, std::uintmax_t keep) {
+    auto bytes = slurp(src);
+    REQUIRE(bytes.size() > keep);
+    write_bytes(dest, bytes.substr(0, static_cast<size_t>(keep)));
+    return dest;
+}
+
+struct PidReaper {
+    pid_t pid = -1;
+    ~PidReaper() {
+        if (pid > 0) {
+            ::kill(pid, SIGKILL);
+            int st = 0;
+            ::waitpid(pid, &st, 0);
+        }
+    }
+};
+
+pid_t reparented_sleep() {
+    int pipefd[2];
+    REQUIRE(::pipe(pipefd) == 0);
+    pid_t mid = ::fork();
+    REQUIRE(mid >= 0);
+    if (mid == 0) {
+        pid_t grand = ::fork();
+        if (grand < 0)
+            ::_exit(1);
+        if (grand == 0) {
+            ::close(pipefd[0]);
+            ::close(pipefd[1]);
+            ::execl("/bin/sleep", "sleep", "300", nullptr);
+            ::_exit(127);
+        }
+        ::close(pipefd[0]);
+        (void)::write(pipefd[1], &grand, sizeof grand);
+        ::_exit(0);
+    }
+    ::close(pipefd[1]);
+    pid_t sleeper = -1;
+    REQUIRE(::read(pipefd[0], &sleeper, sizeof sleeper) == static_cast<ssize_t>(sizeof sleeper));
+    ::close(pipefd[0]);
+    int st = 0;
+    ::waitpid(mid, &st, 0);
+    REQUIRE(sleeper > 0);
+    return sleeper;
+}
+
+} // namespace
+
+TEST_CASE("extract_archive rejects a ustar member that ends early") {
+    Tmp tmp("den-hunt-ar-");
+    const std::string payload(20000, 'A');
+    auto full = write_member(tmp.path / "full.tar", "payload", payload, false);
+    auto truncated = truncate_to(full, tmp.path / "cut.tar", 15360);
+    auto dest = tmp.path / "out";
+    CHECK_THROWS_AS(extract_archive(truncated, dest), ArchiveError);
+    CHECK_FALSE(fs::exists(dest / "payload"));
+}
+TEST_CASE("extract_archive accepts a complete gzip of the same member") {
+    Tmp tmp("den-hunt-gz-");
+    const std::string payload(20000, 'A');
+    auto full = write_member(tmp.path / "full.tar.gz", "payload", payload, true);
+    auto dest = tmp.path / "out";
+    auto result = extract_archive(full, dest);
+    CHECK(result.files.size() == 1);
+    CHECK(slurp(dest / "payload") == payload);
+}
+TEST_CASE("install_update_tarball does not replace the binary from a short extract") {
+    Tmp tmp("den-hunt-su-");
+    const std::string payload(20000, 'A');
+    auto full = write_member(tmp.path / "full.tar", "den", payload, false);
+    auto truncated = truncate_to(full, tmp.path / "cut.tar", 15360);
+    auto exe = tmp.path / "den";
+    const std::string original(8000, 'Z');
+    write_bytes(exe, original);
+    CHECK_THROWS_AS(install_update_tarball(truncated, exe, false), UserError);
+    CHECK(slurp(exe) == original);
+}
