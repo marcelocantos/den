@@ -504,7 +504,8 @@ TEST_CASE("write_daemon_state leaves the previous file when the new write is sho
     DaemonState good;
     good.errors.push_back(std::string(4000, 'G'));
     write_daemon_state(tmp.path, good);
-    auto before = fs::file_size(tmp.path / "daemon_state.json");
+    const auto before = slurp(tmp.path / "daemon_state.json");
+    REQUIRE_FALSE(before.empty());
     pid_t child = ::fork();
     REQUIRE(child >= 0);
     if (child == 0) {
@@ -522,13 +523,13 @@ TEST_CASE("write_daemon_state leaves the previous file when the new write is sho
         } catch (...) {
             ::_exit(3);
         }
-        auto after = fs::file_size(tmp.path / "daemon_state.json");
-        ::_exit(after >= before ? 0 : 11);
+        ::_exit(slurp(tmp.path / "daemon_state.json") == before ? 0 : 11);
     }
     int status = 0;
     REQUIRE(::waitpid(child, &status, 0) == child);
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);
+    CHECK(slurp(tmp.path / "daemon_state.json") == before);
     auto reread = read_daemon_state(tmp.path);
     REQUIRE(reread.errors.size() == 1);
     CHECK(reread.errors[0] == std::string(4000, 'G'));
@@ -536,6 +537,7 @@ TEST_CASE("write_daemon_state leaves the previous file when the new write is sho
 
 TEST_CASE("read_daemon_state records an unparseable state file") {
     Tmp tmp("den-hunt-state-bad-");
+    CHECK(read_daemon_state(tmp.path).errors.empty());
     write_bytes(tmp.path / "daemon_state.json", "{ \"errors\": ");
     auto state = read_daemon_state(tmp.path);
     CHECK_FALSE(state.errors.empty());
