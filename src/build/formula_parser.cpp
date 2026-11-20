@@ -6,6 +6,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <regex>
 #include <sstream>
 
@@ -329,13 +330,9 @@ std::string detect_complexity_construct(const std::string& line) {
     return "";
 }
 
-// Homebrew's published macOS JSON is a class-body view of depends_on.
-// Walk the whole formula, not the install body: keep declarations in
-// on_* blocks (including :or_newer) and drop the ones inside head,
-// bottle, resource, patch, def, on_linux, on_intel, or :or_older.
-// A form this walk does not recognise records nothing and marks the
-// formula Complex, so a conditional or an unknown tag cannot pass as
-// a silent empty dependency.
+// The published stable dependency groups come from class-body declarations.
+// Platform blocks are evaluated for the requested tag. A declaration in an
+// unrecognised conditional scope requires Ruby.
 
 bool is_ascii_word(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
@@ -416,21 +413,53 @@ std::string block_opener_kind(const std::string& line) {
     return line.substr(0, end);
 }
 
-bool frame_is_skipped(const std::string& kind, const std::string& opener,
-                      std::string_view platform_tag) {
+enum class DependencyScope { Active, Inactive, Dynamic };
+
+DependencyScope dependency_scope(const std::string& kind, const std::string& opener,
+                                 std::string_view platform_tag) {
+    using enum DependencyScope;
     if (kind == "head" || kind == "bottle" || kind == "resource" || kind == "def" ||
         kind == "patch")
-        return true;
+        return Inactive;
+    if (kind == "if" || kind == "unless" || kind == "case" || kind == "while" || kind == "until" ||
+        kind == "for")
+        return Dynamic;
+
+    const bool linux = platform_tag.ends_with("_linux");
     if (kind == "on_linux")
-        return !platform_tag.ends_with("_linux");
+        return linux ? Active : Inactive;
     if (kind == "on_macos")
-        return platform_tag.ends_with("_linux");
+        return linux ? Inactive : Active;
     const bool arm = platform_tag.empty() || platform_tag.starts_with("arm64_");
     if (kind == "on_arm")
-        return !arm;
+        return arm ? Active : Inactive;
     if (kind == "on_intel")
-        return arm;
-    return opener.find(":or_older") != std::string::npos;
+        return arm ? Inactive : Active;
+    if (!kind.starts_with("on_"))
+        return Active;
+
+    // Homebrew MacOSVersion::RELEASES, ordered from oldest to newest.
+    static constexpr std::array<std::string_view, 12> releases{
+        "el_capitan", "sierra",  "high_sierra", "mojave",  "catalina", "big_sur",
+        "monterey",   "ventura", "sonoma",      "sequoia", "tahoe",    "golden_gate",
+    };
+    auto release = std::ranges::find(releases, std::string_view(kind).substr(3));
+    if (release == releases.end())
+        return Dynamic;
+    if (linux)
+        return Inactive;
+    auto current = std::ranges::find(
+        releases, platform_tag.starts_with("arm64_") ? platform_tag.substr(6) : platform_tag);
+    if (current == releases.end())
+        return Dynamic;
+    const auto modifier = trim_ws(opener.substr(kind.size(), opener.size() - kind.size() - 2));
+    if (modifier.empty())
+        return current == release ? Active : Inactive;
+    if (modifier == ":or_older")
+        return current <= release ? Active : Inactive;
+    if (modifier == ":or_newer")
+        return current >= release ? Active : Inactive;
+    return Dynamic;
 }
 
 bool is_dep_phase(const std::string& tag) {
@@ -644,11 +673,9 @@ void extract_dependencies(const std::string& source, ParsedFormula& result,
         bool skip = false;
         bool dynamic_scope = false;
         for (const auto& frame : stack) {
-            if (frame_is_skipped(frame.kind, frame.opener, platform_tag))
-                skip = true;
-            if (frame.kind == "if" || frame.kind == "unless" || frame.kind == "case" ||
-                frame.kind == "while" || frame.kind == "until" || frame.kind == "for")
-                dynamic_scope = true;
+            const auto scope = dependency_scope(frame.kind, frame.opener, platform_tag);
+            skip |= scope == DependencyScope::Inactive;
+            dynamic_scope |= scope == DependencyScope::Dynamic;
         }
         if (!skip) {
             const bool system_dep = starts_with_word(line, "uses_from_macos");

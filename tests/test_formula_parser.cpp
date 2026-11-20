@@ -392,7 +392,7 @@ end
   end
 end
 )";
-        auto p = parse_formula(src, "/opt/den/fake/1.0", "fake");
+        auto p = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_tahoe");
         CHECK(p.complexity == FormulaComplexity::Simple);
         CHECK(p.runtime_deps == std::vector<std::string>{"oniguruma", "nolink", "bash", "gcc"});
         CHECK(p.build_deps == std::vector<std::string>{"pkgconf", "both"});
@@ -406,6 +406,11 @@ end
               linux.runtime_deps.end());
         auto intel = parse_formula(src, "/opt/den/fake/1.0", "fake", "x86_64_linux");
         CHECK(intel.build_deps == std::vector<std::string>{"pkgconf", "both", "nasm"});
+        CHECK(intel.runtime_deps ==
+              std::vector<std::string>{"oniguruma", "nolink", "bash", "systemd"});
+        auto sonoma = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_sonoma");
+        CHECK(sonoma.build_deps == std::vector<std::string>{"pkgconf", "both", "coreutils"});
+        CHECK(sonoma.runtime_deps == std::vector<std::string>{"oniguruma", "nolink", "bash"});
     }
 
     TEST_CASE("conditional depends_on downgrades the formula to COMPLEX") {

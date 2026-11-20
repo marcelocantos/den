@@ -13,7 +13,9 @@
 #include <sstream>
 #include <string_view>
 
-#include <sys/utsname.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
 #include <sys/wait.h>
 
 namespace den {
@@ -189,15 +191,13 @@ Arch detect_arch() {
 
 std::optional<MacOsVersion> detect_macos_version() {
 #ifdef __APPLE__
-    struct utsname uts{};
-    if (uname(&uts) == 0) {
-        // Darwin kernel version is offset by 9 relative to macOS version.
-        // Darwin 24.x = macOS 15.x (Sequoia), Darwin 25.x = macOS 16.x, etc.
-        int darwin_major = 0;
-        if (sscanf(uts.release, "%d", &darwin_major) == 1 && darwin_major >= 20) {
-            SPDLOG_DEBUG("Detected Darwin kernel version {}", darwin_major);
-            return MacOsVersion{darwin_major - 9, 0};
-        }
+    std::array<char, 64> product_version{};
+    auto size = product_version.size();
+    if (sysctlbyname("kern.osproductversion", product_version.data(), &size, nullptr, 0) == 0 &&
+        size > 0 && size <= product_version.size() && product_version[size - 1] == '\0') {
+        MacOsVersion version{};
+        if (sscanf(product_version.data(), "%d.%d", &version.major, &version.minor) >= 1)
+            return version;
     }
 #endif
     return std::nullopt;
@@ -205,6 +205,8 @@ std::optional<MacOsVersion> detect_macos_version() {
 
 std::optional<std::string> macos_codename(int major) {
     switch (major) {
+    case 27:
+        return "golden_gate";
     case 26:
         return "tahoe";
     case 15:
@@ -238,7 +240,8 @@ std::vector<std::string> bottle_tag_candidates(Arch arch,
                                                const std::optional<MacOsVersion>& macos) {
     // Ordered from newest to oldest — first match wins.
     static const std::pair<int, const char*> kCodenames[] = {
-        {26, "tahoe"}, {15, "sequoia"}, {14, "sonoma"}, {13, "ventura"}, {12, "monterey"},
+        {27, "golden_gate"}, {26, "tahoe"},   {15, "sequoia"},
+        {14, "sonoma"},      {13, "ventura"}, {12, "monterey"},
     };
 
     if (!macos) {
