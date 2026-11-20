@@ -40,6 +40,14 @@ struct ComplexityMarker {
     std::string detail;    ///< the offending line, trimmed
 };
 
+struct MacOSProvidedDependency {
+    std::string name;
+    std::vector<std::string> tags;
+    std::string since;
+
+    bool operator==(const MacOSProvidedDependency&) const = default;
+};
+
 struct ParsedFormula {
     FormulaComplexity complexity = FormulaComplexity::Unsupported;
     std::vector<ComplexityMarker> complexity_markers;
@@ -58,6 +66,7 @@ struct ParsedFormula {
     std::vector<std::string> optional_deps;
     std::vector<std::string> recommended_deps;
     std::vector<std::string> test_deps;
+    std::vector<MacOSProvidedDependency> uses_from_macos;
 };
 
 ParsedFormula parse_formula(const std::string& brew_cat_output, const std::string& prefix,

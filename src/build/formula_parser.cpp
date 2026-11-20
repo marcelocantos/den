@@ -5,6 +5,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <regex>
 #include <sstream>
 
@@ -583,6 +584,31 @@ bool take_depends_line(const std::string& line, ParsedFormula& result) {
     return true;
 }
 
+bool take_macos_provided_dep(const std::string& line, ParsedFormula& result) {
+    static const std::regex declaration(
+        R"re(^uses_from_macos[ \t]+"([a-zA-Z0-9_./@+-]+)"(?:[ \t]*=>[ \t]*(:[a-z_]+|\[[ :a-z_,]+\]))?(?:,[ \t]*since:[ \t]*:([a-z_]+))?$)re");
+    std::smatch match;
+    if (!std::regex_match(line, match, declaration))
+        return false;
+    MacOSProvidedDependency dep{match[1].str(), {}, match[3].str()};
+    if (match[2].matched) {
+        std::string single;
+        auto spec = match[2].str();
+        if (parse_single_tag(spec, single))
+            dep.tags.push_back(single);
+        else if (!parse_tag_list(spec, dep.tags))
+            return false;
+        for (const auto& tag : dep.tags) {
+            if (!is_dep_phase(tag) && tag != "no_linkage")
+                return false;
+        }
+    }
+    if (std::find(result.uses_from_macos.begin(), result.uses_from_macos.end(), dep) ==
+        result.uses_from_macos.end())
+        result.uses_from_macos.push_back(std::move(dep));
+    return true;
+}
+
 void extract_dependencies(const std::string& source, ParsedFormula& result) {
     struct Frame {
         std::string kind;
@@ -611,10 +637,17 @@ void extract_dependencies(const std::string& source, ParsedFormula& result) {
                 frame.kind == "while" || frame.kind == "until" || frame.kind == "for")
                 dynamic_scope = true;
         }
-        if (!skip && (dynamic_scope ? starts_with_word(line, "depends_on")
-                                    : take_depends_line(line, result))) {
-            result.complexity_markers.push_back({"depends_on", line_no, line});
-            result.complexity = FormulaComplexity::Complex;
+        if (!skip) {
+            const bool system_dep = starts_with_word(line, "uses_from_macos");
+            const bool unrecognised = system_dep
+                                          ? dynamic_scope || !take_macos_provided_dep(line, result)
+                                          : (dynamic_scope ? starts_with_word(line, "depends_on")
+                                                           : take_depends_line(line, result));
+            if (unrecognised) {
+                result.complexity_markers.push_back(
+                    {system_dep ? "uses_from_macos" : "depends_on", line_no, line});
+                result.complexity = FormulaComplexity::Complex;
+            }
         }
         auto kind = block_opener_kind(line);
         if (!kind.empty() && line.find(" end") == std::string::npos)

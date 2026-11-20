@@ -79,6 +79,37 @@ bool equal_phase(Strings actual, const json& expected_json) {
     return actual == expected;
 }
 
+bool equal_macos_deps(const std::vector<MacOSProvidedDependency>& actual, const json& specs,
+                      const json& bounds) {
+    REQUIRE(specs.is_array());
+    REQUIRE(bounds.is_array());
+    REQUIRE(specs.size() == bounds.size());
+    if (actual.size() != specs.size())
+        return false;
+    auto remaining = actual;
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+        const auto& spec = specs.at(i);
+        MacOSProvidedDependency dep;
+        dep.since = bounds.at(i).value("since", "");
+        REQUIRE(bounds.at(i).size() == (dep.since.empty() ? 0 : 1));
+        if (spec.is_string()) {
+            dep.name = spec.get<std::string>();
+        } else {
+            REQUIRE(spec.is_object());
+            REQUIRE(spec.size() == 1);
+            const auto entry = spec.begin();
+            dep.name = entry.key();
+            dep.tags =
+                entry->is_array() ? entry->get<Strings>() : Strings{entry->get<std::string>()};
+        }
+        const auto match = std::find(remaining.begin(), remaining.end(), dep);
+        if (match == remaining.end())
+            return false;
+        remaining.erase(match);
+    }
+    return true;
+}
+
 } // namespace
 
 TEST_SUITE("formula_dependency_oracle") {
@@ -136,9 +167,8 @@ TEST_SUITE("formula_dependency_oracle") {
                 }
                 if (!field("no_linkage_dependencies").empty())
                     differences.emplace_back("no_linkage_dependencies");
-                // The native parser has no uses_from_macos representation yet.
-                // A declaration, including any version bound, cannot match empty output.
-                if (!field("uses_from_macos").empty() || !field("uses_from_macos_bounds").empty())
+                if (!equal_macos_deps(actual.uses_from_macos, field("uses_from_macos"),
+                                      field("uses_from_macos_bounds")))
                     differences.emplace_back("uses_from_macos");
                 if (!differences.empty()) {
                     same = false;
