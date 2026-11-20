@@ -419,12 +419,17 @@ std::string block_opener_kind(const std::string& line) {
 bool frame_is_skipped(const std::string& kind, const std::string& opener,
                       std::string_view platform_tag) {
     if (kind == "head" || kind == "bottle" || kind == "resource" || kind == "def" ||
-        kind == "patch" || kind == "on_intel")
+        kind == "patch")
         return true;
     if (kind == "on_linux")
         return !platform_tag.ends_with("_linux");
     if (kind == "on_macos")
         return platform_tag.ends_with("_linux");
+    const bool arm = platform_tag.empty() || platform_tag.starts_with("arm64_");
+    if (kind == "on_arm")
+        return !arm;
+    if (kind == "on_intel")
+        return arm;
     return opener.find(":or_older") != std::string::npos;
 }
 

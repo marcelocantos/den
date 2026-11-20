@@ -371,6 +371,10 @@ end
     depends_on "systemd"
   end
 
+  on_intel do
+    depends_on "nasm" => :build
+  end
+
   head do
     depends_on "autoconf" => :build
   end
@@ -400,6 +404,8 @@ end
         auto linux = parse_formula(src, "/opt/den/fake/1.0", "fake", "arm64_linux");
         CHECK(std::find(linux.runtime_deps.begin(), linux.runtime_deps.end(), "systemd") !=
               linux.runtime_deps.end());
+        auto intel = parse_formula(src, "/opt/den/fake/1.0", "fake", "x86_64_linux");
+        CHECK(intel.build_deps == std::vector<std::string>{"pkgconf", "both", "nasm"});
     }
 
     TEST_CASE("conditional depends_on downgrades the formula to COMPLEX") {
