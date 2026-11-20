@@ -381,7 +381,7 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
 
     // Open sup.pid with flock for liveness signal. Held until exit.
     auto sup_path = sup_pid_path(config, spec.name);
-    int sup_fd = ::open(sup_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int sup_fd = ::open(sup_path.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
     if (sup_fd < 0) {
         SPDLOG_ERROR("supervisor: cannot open sup.pid {}: {}", sup_path.string(),
                      std::strerror(errno));
@@ -389,6 +389,11 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
     }
     if (::flock(sup_fd, LOCK_EX | LOCK_NB) != 0) {
         SPDLOG_ERROR("supervisor: another supervisor already holds {}", sup_path.string());
+        ::close(sup_fd);
+        return 1;
+    }
+    if (::ftruncate(sup_fd, 0) != 0) {
+        SPDLOG_ERROR("supervisor: cannot truncate {}: {}", sup_path.string(), std::strerror(errno));
         ::close(sup_fd);
         return 1;
     }
@@ -430,6 +435,7 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
             continue;
         }
         if (svc == 0) {
+            ::close(sup_fd);
             // Child: reset signal handlers, apply env, exec.
             ::signal(SIGTERM, SIG_DFL);
             ::signal(SIGINT, SIG_DFL);
@@ -611,23 +617,11 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
             return pid_alive(*svc);
         return false;
     };
-    // The supervisor is already gone, so it cannot reap or respawn the child.
-    // Signal that child directly. Never signal the pid sitting in sup.pid:
-    // a free lock means that pid is not the supervisor.
-    auto reap_orphaned_child = [&]() {
-        if (auto svc = read_pid_file(svc_path)) {
-            if (pid_alive(*svc) && ::kill(static_cast<pid_t>(*svc), SIGKILL) != 0 &&
-                errno != ESRCH) {
-                SPDLOG_WARN("services: SIGKILL to child of '{}' failed: {}", name,
-                            std::strerror(errno));
-            }
-        }
-        uint32_t waited_ms = 0;
-        while (child_alive()) {
-            if (waited_ms >= STOP_KILL_GRACE_MS)
-                return false;
-            sleep_ms(STOP_POLL_INTERVAL_MS);
-            waited_ms += STOP_POLL_INTERVAL_MS;
+    auto stop_without_supervisor = [&]() {
+        // A live PID on its own could belong to a recycled process.
+        if (child_alive()) {
+            SPDLOG_WARN("services: cannot verify the child of '{}' without its supervisor", name);
+            return false;
         }
         remove_pid_files();
         return true;
@@ -639,10 +633,7 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
             SPDLOG_WARN("services: cannot open {}: {}", sup_path.string(), std::strerror(errno));
             return false;
         }
-        if (child_alive())
-            return reap_orphaned_child();
-        remove_pid_files();
-        return true;
+        return stop_without_supervisor();
     }
     struct Fd {
         int fd = -1;
@@ -653,11 +644,7 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
     } hold{fd};
 
     if (::flock(fd, LOCK_EX | LOCK_NB) == 0) {
-        ::flock(fd, LOCK_UN);
-        if (child_alive())
-            return reap_orphaned_child();
-        remove_pid_files();
-        return true;
+        return stop_without_supervisor();
     }
     if (errno != EWOULDBLOCK && errno != EAGAIN) {
         SPDLOG_WARN("services: cannot lock {}: {}", sup_path.string(), std::strerror(errno));
@@ -689,11 +676,14 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
 
     SPDLOG_WARN("services: supervisor of '{}' did not stop within {}s, sending SIGKILL", name,
                 timeout_secs);
-    if (pid_alive(*sup))
-        ::kill(static_cast<pid_t>(*sup), SIGKILL);
-    if (auto svc = read_pid_file(svc_path)) {
-        if (pid_alive(*svc))
+    if (pid_alive(*sup)) {
+        // The double fork puts each service in a separate session. Check the
+        // child while the supervisor is still present to anchor its identity.
+        const pid_t session = ::getsid(static_cast<pid_t>(*sup));
+        if (auto svc = read_pid_file(svc_path); svc && session > 0 &&
+                                              ::getsid(static_cast<pid_t>(*svc)) == session)
             ::kill(static_cast<pid_t>(*svc), SIGKILL);
+        ::kill(static_cast<pid_t>(*sup), SIGKILL);
     }
 
     waited_ms = 0;
