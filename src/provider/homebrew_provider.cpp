@@ -296,7 +296,6 @@ bool install_one(const Config& config, const Package& pkg) {
     // were already in the shared Cellar, so a Homebrew install is never
     // marked as ours and `den cleanup` will not delete it.
     mark_keg_owned(dest, pkg.name, pkg.version, pkg.version_scheme);
-    clear_pour_incomplete(dest);
 
     // Keep single-source installs visible after the warning has scrolled
     // away (`den doctor`, `den daemon status`).
