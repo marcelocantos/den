@@ -193,8 +193,10 @@ TEST_SUITE("tap_source_build") {
 
         // fetch_formula_source will fail (non-existent URL) but must not crash.
         auto src = fetch_formula_source(idx, "owner/greeter");
-        // We can't assert src is non-empty (network not available in unit
-        // tests), but the call must complete without throwing.
+        if (src.empty()) {
+            MESSAGE("skipping tap recipe check: GitHub formula source unavailable");
+            return;
+        }
         CHECK(true);
     }
 }
