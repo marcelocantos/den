@@ -383,6 +383,33 @@ bool starts_with_word(const std::string& line, const char* keyword) {
     return c == ' ' || c == '\t' || c == '(' || c == ':';
 }
 
+bool contains_dependency_call(std::string_view line) {
+    char quote = '\0';
+    for (size_t i = 0; i < line.size(); ++i) {
+        const char c = line[i];
+        if (quote) {
+            if (c == '\\')
+                ++i;
+            else if (c == quote)
+                quote = '\0';
+            continue;
+        }
+        if (c == '"' || c == '\'') {
+            quote = c;
+            continue;
+        }
+        if (i > 0 && is_ascii_word(line[i - 1]))
+            continue;
+        for (const std::string_view keyword : {"depends_on", "uses_from_macos"}) {
+            const auto end = i + keyword.size();
+            if (line.substr(i).starts_with(keyword) &&
+                (end == line.size() || !is_ascii_word(line[end])))
+                return true;
+        }
+    }
+    return false;
+}
+
 bool contains_do_word(const std::string& line) {
     for (size_t i = 0; i + 2 <= line.size(); ++i) {
         if (line.compare(i, 2, "do") != 0)
@@ -681,10 +708,14 @@ void extract_dependencies(const std::string& source, ParsedFormula& result,
         }
         if (!skip) {
             const bool system_dep = starts_with_word(line, "uses_from_macos");
-            const bool unrecognised = system_dep
-                                          ? dynamic_scope || !take_macos_provided_dep(line, result)
-                                          : (dynamic_scope ? starts_with_word(line, "depends_on")
-                                                           : take_depends_line(line, result));
+            bool unrecognised = false;
+            if (system_dep)
+                unrecognised = dynamic_scope || !take_macos_provided_dep(line, result);
+            else if (starts_with_word(line, "depends_on"))
+                unrecognised = dynamic_scope || take_depends_line(line, result);
+            else if (line.find("depends_on") != std::string::npos ||
+                     line.find("uses_from_macos") != std::string::npos)
+                unrecognised = contains_dependency_call(line);
             if (unrecognised) {
                 result.complexity_markers.push_back(
                     {system_dep ? "uses_from_macos" : "depends_on", line_no, line});

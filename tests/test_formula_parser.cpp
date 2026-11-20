@@ -456,6 +456,8 @@ end
                  "depends_on \"tool\" => [:build, dynamic_tag]",
                  "depends_on \"tool\" :build",
                  "if option\n    depends_on \"one\"\n  else\n    depends_on \"two\"\n  end",
+                 "if option then depends_on \"tool\" end",
+                 "self.depends_on \"tool\"",
              }) {
             CAPTURE(declaration);
             const auto source = std::string("class Fake < Formula\n  ") + declaration +
