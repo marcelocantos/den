@@ -467,6 +467,18 @@ end
             CHECK(parsed.runtime_deps.empty());
         }
     }
+
+    TEST_CASE("a formula inheriting dependency declarations requires Ruby") {
+        const std::string source = R"(class Fake < PortableFormula
+  def install
+    system "make"
+  end
+end
+)";
+        const auto parsed = parse_formula(source, "/prefix", "fake", "arm64_linux");
+        CHECK(parsed.complexity == FormulaComplexity::Complex);
+        CHECK(has_marker(parsed, "formula-inheritance"));
+    }
 }
 
 } // namespace den

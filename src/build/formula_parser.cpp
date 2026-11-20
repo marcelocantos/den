@@ -657,6 +657,8 @@ void extract_dependencies(const std::string& source, ParsedFormula& result,
         std::string opener;
     };
     std::vector<Frame> stack;
+    static const std::regex subclass(
+        R"(^class[ \t]+[A-Z][a-zA-Z0-9_:]*[ \t]*<[ \t]*((?:::)?[A-Z][a-zA-Z0-9_:]*)[ \t]*$)");
     int line_no = 0;
     std::istringstream raw(source);
     std::string raw_line;
@@ -690,6 +692,14 @@ void extract_dependencies(const std::string& source, ParsedFormula& result,
             }
         }
         auto kind = block_opener_kind(line);
+        if (kind == "class") {
+            std::smatch match;
+            if (std::regex_match(line, match, subclass) && match[1] != "Formula" &&
+                match[1] != "::Formula") {
+                result.complexity_markers.push_back({"formula-inheritance", line_no, line});
+                result.complexity = FormulaComplexity::Complex;
+            }
+        }
         if (!kind.empty() && line.find(" end") == std::string::npos)
             stack.push_back({kind, line});
     }

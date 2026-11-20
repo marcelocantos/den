@@ -170,6 +170,9 @@ TEST_SUITE("formula_dependency_oracle") {
                                       field("uses_from_macos_bounds")))
                     differences.emplace_back("uses_from_macos");
                 if (!differences.empty()) {
+                    CHECK_MESSAGE(actual.complexity != FormulaComplexity::Simple,
+                                  name << " (" << tag << ") has incorrect SIMPLE dependencies: "
+                                       << json(differences).dump());
                     same = false;
                     if (verbose)
                         std::cout << name << ' ' << tag << ' ' << json(differences).dump() << '\n';
