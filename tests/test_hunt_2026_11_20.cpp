@@ -275,6 +275,25 @@ TEST_CASE("tap_add does not replace an unreadable config.json with defaults") {
     CHECK(after == bad);
 }
 
+TEST_CASE("read_settings uses defaults only when config.json is absent") {
+    Tmp tmp("den-hunt-cfg-access-");
+    CHECK(read_settings(tmp.path).trust.unattended == "warn");
+    auto path = tmp.path / "config.json";
+    write_bytes(path, R"({"trust":{"unattended":"refuse"}})");
+    CHECK(read_settings(tmp.path).trust.unattended == "refuse");
+    fs::permissions(path, fs::perms::none);
+    CHECK_THROWS_AS(read_settings(tmp.path), SettingsFileError);
+}
+
+TEST_CASE("a dangling config.json is an unreadable configuration") {
+    Tmp tmp("den-hunt-cfg-link-");
+    auto path = tmp.path / "config.json";
+    fs::create_symlink(tmp.path / "missing.json", path);
+    CHECK_THROWS_AS(read_settings(tmp.path), SettingsFileError);
+    CHECK_THROWS_AS(set_setting(tmp.path, "trust.unattended", "warn"), SettingsFileError);
+    CHECK(fs::is_symlink(path));
+}
+
 TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") {
     Tmp tmp("den-hunt-trust-");
     Config cfg;

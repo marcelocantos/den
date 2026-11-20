@@ -182,38 +182,15 @@ fs::path config_path(const fs::path& den_home) {
 nlohmann::json load_json(const fs::path& den_home) {
     fs::path p = config_path(den_home);
     std::error_code ec;
-    if (!fs::exists(p, ec)) {
-        if (ec)
-            throw SettingsFileError("cannot access " + p.string() + ": " + ec.message());
+    auto status = fs::symlink_status(p, ec);
+    if (status.type() == fs::file_type::not_found) {
         SPDLOG_DEBUG("config.json not found at {}, using defaults", p.string());
         return nlohmann::json::object();
     }
-    std::ifstream f(p);
-    if (!f)
-        throw SettingsFileError("cannot open " + p.string());
-    try {
-        auto j = nlohmann::json::parse(f);
-        if (!j.is_object())
-            throw SettingsFileError(p.string() + " is not a JSON object; fix or remove it");
-        return j;
-    } catch (const SettingsFileError&) {
-        throw;
-    } catch (const nlohmann::json::parse_error& e) {
-        throw SettingsFileError(p.string() + " is not valid JSON (" + e.what() +
-                                "); fix or remove it");
-    }
-}
-
-// Strict variant for single-key access: an absent file is an empty object,
-// but an unreadable or invalid one is an error rather than "no settings".
-nlohmann::json load_json_strict(const fs::path& den_home) {
-    fs::path p = config_path(den_home);
-    std::error_code ec;
-    if (!fs::exists(p, ec)) {
-        if (ec)
-            throw SettingsFileError("cannot access " + p.string() + ": " + ec.message());
-        return nlohmann::json::object();
-    }
+    if (ec)
+        throw SettingsFileError("cannot access " + p.string() + ": " + ec.message());
+    if (!fs::is_regular_file(p, ec))
+        throw SettingsFileError("cannot read " + p.string() + " as a regular file");
     std::ifstream f(p);
     if (!f)
         throw SettingsFileError("cannot open " + p.string());
@@ -316,7 +293,7 @@ void write_settings(const fs::path& den_home, const Settings& s) {
 
 std::string get_setting(const fs::path& den_home, const std::string& key) {
     auto parts = split_key(key);
-    nlohmann::json j = load_json_strict(den_home);
+    nlohmann::json j = load_json(den_home);
 
     const nlohmann::json* cur = &j;
     for (const auto& part : parts) {
@@ -335,7 +312,7 @@ std::string get_setting(const fs::path& den_home, const std::string& key) {
 
 void set_setting(const fs::path& den_home, const std::string& key, const std::string& value) {
     auto parts = split_key(key);
-    nlohmann::json j = load_json_strict(den_home);
+    nlohmann::json j = load_json(den_home);
 
     // Navigate to the parent object, creating intermediate objects as needed.
     nlohmann::json* cur = &j;
