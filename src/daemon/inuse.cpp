@@ -82,7 +82,7 @@ std::optional<std::vector<fs::path>> regular_files_under(const fs::path& keg_roo
 // emits one record per open file; we only care about the `n` (name) field.
 //
 // Defensive notes:
-//   - pipe() or posix_spawnp failure → nullopt (the probe did not run).
+//   - pipe() or posix_spawn failure → nullopt (the probe did not run).
 //   - lsof exits non-zero when *none* of the listed files are open; that is
 //     the common case, not an error, so we still parse whatever it printed.
 //   - We cap argument count per invocation to stay well under ARG_MAX.
@@ -92,6 +92,7 @@ std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& p
         return open;
 
     constexpr size_t kBatch = 512; // well under typical ARG_MAX
+    constexpr auto kLsof = "/usr/sbin/lsof";
 
     for (size_t base = 0; base < paths.size(); base += kBatch) {
         size_t end = std::min(base + kBatch, paths.size());
@@ -102,7 +103,7 @@ std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& p
         //   -F n: machine-readable, name field only
         std::vector<std::string> argstore;
         argstore.reserve((end - base) + 6);
-        argstore.emplace_back("lsof");
+        argstore.emplace_back(kLsof);
         argstore.emplace_back("-n");
         argstore.emplace_back("-P");
         argstore.emplace_back("-w");
@@ -132,7 +133,7 @@ std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& p
         posix_spawn_file_actions_addclose(&actions, pipefd[1]);
 
         pid_t pid = 0;
-        int rc = ::posix_spawnp(&pid, "lsof", &actions, nullptr, argv.data(), environ);
+        int rc = ::posix_spawn(&pid, kLsof, &actions, nullptr, argv.data(), environ);
         posix_spawn_file_actions_destroy(&actions);
         ::close(pipefd[1]); // parent never writes
 
