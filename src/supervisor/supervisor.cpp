@@ -651,7 +651,7 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
         return false;
     }
 
-    // The lock is held by the supervisor. That recorded pid is the one to signal.
+    // The supervisor normally holds this lock while its recorded PID is live.
     const auto sup = read_pid_file(sup_path);
     if (!sup) {
         SPDLOG_WARN("services: supervisor lock for '{}' is busy but sup.pid has no pid", name);
