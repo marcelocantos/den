@@ -339,6 +339,21 @@ TEST_SUITE("upgrade_dependents") {
         CHECK(f.app_says() == "depa 2.0");
     }
 
+    TEST_CASE("the daemon holds the upgrade when a dependent keg cannot be checked") {
+        Fixture f;
+        f.kegs.depa("2.0", 2);
+        f.kegs.app("1.0_1", "2.0", 2);
+        f.set_index({pkg("depa", "2.0", 0), pkg("app", "1.0_1", 1, {"depa"})});
+        const auto blocked = f.cfg.store / "app" / "1.0" / "bin";
+        fs::permissions(blocked, fs::perms::none);
+        CHECK_THROWS_AS(apply_daemon_upgrade(f.cfg, f.prov, f.idx, {"depa", "1.0", "2.0"}),
+                        UpgradeDeferred);
+        fs::permissions(blocked, fs::perms::owner_all);
+        CHECK(f.prov.installed_log.empty());
+        CHECK(f.manifest("depa") == "1.0");
+        CHECK(f.manifest("app") == "1.0");
+    }
+
     // Den's (b): a dependent pulled into the batch honours the daemon's in-use
     // deferral. Moving depa without its in-use dependent would split the
     // chain, so nothing is poured until the dependent is free.

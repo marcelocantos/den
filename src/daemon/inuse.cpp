@@ -60,6 +60,11 @@ std::optional<std::vector<fs::path>> regular_files_under(const fs::path& keg_roo
     for (; !ec && it != end; it.increment(ec)) {
         if (it->is_regular_file(ec))
             files.push_back(it->path());
+        if (ec == std::errc::no_such_file_or_directory) {
+            std::error_code link_error;
+            if (it->is_symlink(link_error))
+                ec.clear(); // a dangling link has no file to probe
+        }
         if (ec)
             break;
     }
