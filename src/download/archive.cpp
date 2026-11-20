@@ -10,6 +10,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
+#include <cstdint>
 #include <deque>
 #include <memory>
 #include <string>
@@ -197,17 +198,19 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
 
     // A short member, a failed write, or a header that is not end-of-archive
     // must not leave a tree a caller can rename into the Cellar or onto den.
+    // Only discard the entire tree when it was empty before extraction.
+    const bool fresh_dest = fs::is_empty(dest);
     bool committed = false;
     struct DestCleanup {
         fs::path path;
-        bool* committed;
+        const bool& committed;
         ~DestCleanup() {
-            if (*committed)
+            if (path.empty() || committed)
                 return;
             std::error_code ec;
             fs::remove_all(path, ec);
         }
-    } cleanup{dest, &committed};
+    } cleanup{fresh_dest ? dest : fs::path{}, committed};
 
     // Use a single write_disk extractor for the whole archive.
     // SECURE_NODOTDOT rejects .. pathnames; SECURE_SYMLINKS refuses to write
@@ -290,12 +293,21 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
                         archive_error_string(disk.get()));
         }
 
-        // Hardlinks carry no body. Every other entry with a size must deliver
-        // that many bytes: libarchive pads a short ustar member out to the
-        // size in the header, and a caller would install the padding.
-        const bool is_hardlink = hardlink != nullptr;
-        const la_int64_t want = archive_entry_size(entry);
-        if (want > 0 && !is_hardlink) {
+        // libarchive pads a short ustar member to its declared size. For a
+        // sparse member, only the declared data extents appear in the stream.
+        const la_int64_t logical_size = archive_entry_size(entry);
+        if (logical_size > 0) {
+            la_int64_t want = logical_size;
+            if (archive_entry_sparse_reset(entry) > 0) {
+                want = 0;
+                la_int64_t start = 0;
+                la_int64_t length = 0;
+                while (archive_entry_sparse_next(entry, &start, &length) == ARCHIVE_OK) {
+                    if (length < 0 || length > logical_size - want)
+                        throw ArchiveError("invalid sparse data size: " + entry_path);
+                    want += length;
+                }
+            }
             const void* buf = nullptr;
             size_t size = 0;
             la_int64_t offset = 0;
@@ -313,6 +325,8 @@ ExtractResult extract_archive(const fs::path& archive_path, const fs::path& dest
                     throw ArchiveError("failed to write " + entry_path + ": " +
                                        archive_error_string(disk.get()));
                 }
+                if (size > static_cast<uint64_t>(want - got))
+                    throw ArchiveError("member exceeds declared data size: " + entry_path);
                 got += static_cast<la_int64_t>(size);
             }
             if (got != want) {
