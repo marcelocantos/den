@@ -13,9 +13,18 @@ namespace den {
 
 namespace fs = std::filesystem;
 
-/// Validate a package name. Must match [a-zA-Z0-9_][a-zA-Z0-9_.+-]*(@[a-zA-Z0-9]+)?
-/// and must not contain "..".
+/// Validate a package name. Allows Homebrew names (`jq`, `python@3.12`,
+/// `boost+icu`) and Go module paths (`honnef.co/go/tools/cmd/staticcheck`,
+/// with an optional `@version` suffix). Rejects empty names, path traversal
+/// (`..`, absolute, empty segments), and shell metacharacters.
 bool is_valid_package_name(const std::string& name);
+
+/// Validate and map a package name to a relative path whose leaf cannot
+/// serve as a directory for a different qualified package.
+std::string package_storage_name(const std::string& name);
+
+/// Decode package names from regular files in a link-record directory.
+std::vector<std::string> linked_package_names(const fs::path& records);
 
 /// Recursively symlink the contents of each `subdir` under `pkg_path` into
 /// `env_dir/<subdir>`. The caller (typically the env materialiser) picks
