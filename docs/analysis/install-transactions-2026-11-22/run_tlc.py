@@ -88,8 +88,6 @@ def run(check, jar, jvm):
     lines += [f"    {k} = {v}" for k, v in consts.items()]
     lines += [f"INVARIANT {inv}" for inv in invariants]
     lines += [f"PROPERTY {prop}" for prop in properties]
-    if spec == "InstallTxn":
-        lines.append("CHECK_DEADLOCK FALSE")
     cfg.write_text("\n".join(lines) + "\n")
     meta = RESULTS / "states" / name
     cmd = [jvm, "-XX:+UseParallelGC", "-Xmx2g", "-cp", jar, "tlc2.TLC",

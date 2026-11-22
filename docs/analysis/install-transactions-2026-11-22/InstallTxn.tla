@@ -176,12 +176,15 @@ P5(p) ==
     /\ IF keg[2].ex THEN StartRm(p, 2, "p7") ELSE Goto(p, "p7") /\ UNCHANGED lv
     /\ UNCHANGED Store /\ UNCHANGED Env /\ UNCHANGED Ctl
 
-\* P7: marker into the extracted keg.
+\* P7: marker into the extracted keg; an ofstream cannot create a missing
+\* parent, so a vanished extract directory throws (store.cpp:42-51).
 P7(p) ==
     /\ pc[p] = "p7"
     /\ LET k == TmpKey(p) IN
-       tmp' = [tmp EXCEPT ![k] = [ex |-> TRUE, marker |-> TRUE, files |-> @.files]]
-    /\ Goto(p, "p8")
+       IF tmp[k].ex
+       THEN tmp' = [tmp EXCEPT ![k] = [ex |-> TRUE, marker |-> TRUE, files |-> @.files]]
+            /\ Goto(p, "p8")
+       ELSE Goto(p, "fail") /\ UNCHANGED tmp
     /\ UNCHANGED keg /\ UNCHANGED Env /\ UNCHANGED lv /\ UNCHANGED Ctl
 
 \* P8: rename(tmp/<n>/<v>, Cellar/<n>/<v>); ENOTEMPTY or ENOENT throws.
