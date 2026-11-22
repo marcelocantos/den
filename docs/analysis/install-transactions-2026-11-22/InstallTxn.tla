@@ -27,10 +27,17 @@ F == {"f1", "f2"}
 FSeq == <<"f1", "f2">>
 V == {1, 2}
 
-Procs == IF Scenario \in {"crash_upgrade", "crash_uninstall"} THEN {"a"} ELSE {"a", "b"}
+Procs == IF Scenario \in {"crash_upgrade", "crash_uninstall", "crash_linkfail"} THEN {"a"}
+         ELSE {"a", "b"}
+
+\* crash_linkfail: the new keg lacks a library installed kegs load through
+\* opt/<n>, so the linkage check (T2, version_change.cpp:449-499) rolls the
+\* change back every time it runs.
+LinkFails == Scenario = "crash_linkfail"
 
 Op(p) ==
     CASE Scenario = "crash_upgrade"         -> "upgrade"
+      [] Scenario = "crash_linkfail"        -> "upgrade"
       [] Scenario = "crash_uninstall"       -> "uninstall"
       [] Scenario = "double_upgrade"        -> "upgrade"
       [] Scenario = "double_upgrade_ptmp"   -> "upgrade"
@@ -230,9 +237,24 @@ P13(p) ==
     /\ Goto(p, "man")
     /\ UNCHANGED <<man, link, ledger, verrec>> /\ UNCHANGED Store /\ UNCHANGED lv /\ UNCHANGED Ctl
 
+\* T2 when the linkage check fails: the change is rolled back before the
+\* manifest.  Current: opt links go back to what this run found at T0
+\* (restore_failed_opt_links) and undo_pour removes a keg that did not exist
+\* at T0.  Fixed: opt was never moved; a keg this run poured is removed.
+LinkCheck(p) ==
+    /\ pc[p] = "man"
+    /\ LinkFails
+    /\ opt' = IF ~Fixed /\ opt # lv[p].optBefore /\ lv[p].optBefore # 0 /\ keg[lv[p].optBefore].ex
+              THEN lv[p].optBefore ELSE opt
+    /\ IF (~Fixed /\ ~lv[p].kegExisted /\ Owned(2)) \/ (Fixed /\ lv[p].poured)
+       THEN StartRm(p, 2, "failed")
+       ELSE Goto(p, "failed") /\ UNCHANGED lv
+    /\ UNCHANGED <<man, link, ledger, verrec>> /\ UNCHANGED Store /\ UNCHANGED Ctl
+
 \* T3: bucket[name] = to under the manifest lock.
 Man(p) ==
     /\ pc[p] = "man"
+    /\ ~LinkFails
     /\ man' = 2
     /\ SetLv(p, [lv[p] EXCEPT !.mret = "done"])
     /\ Goto(p, "m_read")
@@ -440,7 +462,7 @@ Restart(p) ==
 
 Step(p) ==
     \/ Start(p) \/ Lock(p) \/ RmStep(p) \/ P0(p) \/ P1(p) \/ TClr(p) \/ Ext(p)
-    \/ P5(p) \/ P7(p) \/ P8(p) \/ P9(p) \/ P11a(p) \/ P11b(p) \/ P13(p) \/ Man(p)
+    \/ P5(p) \/ P7(p) \/ P8(p) \/ P9(p) \/ P11a(p) \/ P11b(p) \/ P13(p) \/ Man(p) \/ LinkCheck(p)
     \/ Fail(p) \/ MatGo(p) \/ MRead(p) \/ MUnl0(p) \/ MUnl(p) \/ MUnlL(p) \/ MUnlV(p)
     \/ MPlan(p) \/ MLink(p) \/ MWl(p) \/ MOpt(p) \/ MVer(p) \/ MEnd(p)
     \/ UnMan(p) \/ UnOpt(p) \/ CRead(p) \/ CNext(p) \/ COpt(p)
@@ -473,7 +495,7 @@ Consistent(v) ==
     /\ v # 0 => Good(v)
 
 OldState == 1
-NewState == IF Op("a") = "uninstall" THEN 0 ELSE 2
+NewState == IF Op("a") = "uninstall" THEN 0 ELSE IF LinkFails THEN 1 ELSE 2
 
 NoCrashLeft == \A p \in Procs : pc[p] # "crashed"
 Succeeded(o) == \E p \in Procs : Op(p) = o /\ pc[p] = "done"
