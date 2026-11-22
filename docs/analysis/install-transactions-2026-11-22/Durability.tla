@@ -56,11 +56,11 @@ Live == ~lost
 ----------------------------------------------------------------------------
 (* State-file update: write tmp, [sync tmp], rename, [sync dir], return.   *)
 
-UWrite == Live /\ upc = "write" /\ volNew' = "full" /\ upc' = IF Fixed THEN "synctmp" ELSE "rename"
+UWrite == Live /\ upc = "write" /\ volNew' = "full" /\ upc' = (IF Fixed THEN "synctmp" ELSE "rename")
           /\ UNCHANGED <<volBind, durBind, durNew, kpc, volKeg, durKeg, volMarker, durMarker, lost, reported>>
 USyncTmp == Live /\ upc = "synctmp" /\ durNew' = "full" /\ upc' = "rename"
           /\ UNCHANGED <<volBind, durBind, volNew, kpc, volKeg, durKeg, volMarker, durMarker, lost, reported>>
-URename == Live /\ upc = "rename" /\ volBind' = "new" /\ upc' = IF Fixed THEN "syncdir" ELSE "ret"
+URename == Live /\ upc = "rename" /\ volBind' = "new" /\ upc' = (IF Fixed THEN "syncdir" ELSE "ret")
           /\ UNCHANGED <<durBind, volNew, durNew, kpc, volKeg, durKeg, volMarker, durMarker, lost, reported>>
 USyncDir == Live /\ upc = "syncdir" /\ durBind' = "new" /\ upc' = "ret"
           /\ UNCHANGED <<volBind, volNew, durNew, kpc, volKeg, durKeg, volMarker, durMarker, lost, reported>>
@@ -82,11 +82,11 @@ FlushRename == Live /\ volBind = "new" /\ durBind = "old"
 (* [sync dir], receipt-and-return.                                         *)
 
 KFiles == Live /\ kpc = "files" /\ volKeg' = [f \in KegFiles |-> "full"]
-          /\ kpc' = IF Fixed THEN "sync" ELSE "unmark"
+          /\ kpc' = (IF Fixed THEN "sync" ELSE "unmark")
           /\ UNCHANGED <<upc, volBind, durBind, volNew, durNew, durKeg, volMarker, durMarker, lost, reported>>
 KSync == Live /\ kpc = "sync" /\ durKeg' = [f \in KegFiles |-> "full"] /\ kpc' = "unmark"
           /\ UNCHANGED <<upc, volBind, durBind, volNew, durNew, volKeg, volMarker, durMarker, lost, reported>>
-KUnmark == Live /\ kpc = "unmark" /\ volMarker' = FALSE /\ kpc' = IF Fixed THEN "syncdir" ELSE "ret"
+KUnmark == Live /\ kpc = "unmark" /\ volMarker' = FALSE /\ kpc' = (IF Fixed THEN "syncdir" ELSE "ret")
           /\ UNCHANGED <<upc, volBind, durBind, volNew, durNew, volKeg, durKeg, durMarker, lost, reported>>
 KSyncDir == Live /\ kpc = "syncdir" /\ durMarker' = FALSE /\ kpc' = "ret"
           /\ UNCHANGED <<upc, volBind, durBind, volNew, durNew, volKeg, durKeg, volMarker, lost, reported>>

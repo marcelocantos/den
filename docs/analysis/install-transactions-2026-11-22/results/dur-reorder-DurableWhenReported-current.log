@@ -1,0 +1,51 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 107 and seed 2759655836829334548 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 77778] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/Durability.tla
+Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
+Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
+Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Durability
+Starting... (2026-11-23 10:46:22)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-11-23 10:46:23.
+Error: TLC threw an unexpected exception.
+This was probably caused by an error in the spec or model.
+See the User Output or TLC Console for clues to what happened.
+The exception was a java.lang.RuntimeException
+: Attempted to evaluate an expression of form P /\ Q when P was
+a string.
+line 59, col 92 to line 60, col 110 of module Durability
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ kpc = "files"
+/\ volBind = "old"
+/\ volNew = "none"
+/\ upc = "write"
+/\ durMarker = TRUE
+/\ durKeg = [k1 |-> "none", k2 |-> "none"]
+/\ volMarker = TRUE
+/\ reported = {}
+/\ lost = FALSE
+/\ durNew = "none"
+/\ volKeg = [k1 |-> "none", k2 |-> "none"]
+/\ durBind = "old"
+
+Error: The error occurred when TLC was evaluating the nested
+expressions at the following positions:
+0. Line 59, column 11 to line 60, column 110 in Durability
+1. Line 59, column 11 to line 59, column 51 in Durability
+2. Line 59, column 11 to line 59, column 31 in Durability
+3. Line 59, column 11 to line 59, column 14 in Durability
+4. Line 54, column 9 to line 54, column 13 in Durability
+5. Line 59, column 19 to line 59, column 31 in Durability
+6. Line 59, column 36 to line 59, column 51 in Durability
+7. Line 59, column 56 to line 60, column 110 in Durability
+8. Line 59, column 63 to line 60, column 110 in Durability
+9. Line 59, column 92 to line 60, column 110 in Durability
+
+
+1 states generated, 1 distinct states found, 0 states left on queue.
+Finished in 03s at (2026-11-23 10:46:23)

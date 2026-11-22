@@ -521,8 +521,8 @@ UpgradeHolds == (AtRest /\ NoCrashLeft /\ Succeeded("upgrade") /\ ~Succeeded("un
 \* (E) A finished uninstall is not undone by a concurrent upgrade.
 UninstallSticks == (AtRest /\ NoCrashLeft /\ Succeeded("uninstall")) => man = 0
 
-\* (F) No link in the prefix that the ledger does not record (such a link is
-\* never removed by uninstall).
-NoOrphanLink == AtRest => \A f \in F : link[f] # 0 => ledger[f] = link[f]
+\* (F) Once crashed commands have been run again, no link in the prefix is
+\* missing from the ledger (such a link is never removed by uninstall).
+NoOrphanLink == (AtRest /\ NoCrashLeft) => \A f \in F : link[f] # 0 => ledger[f] = link[f]
 
 =============================================================================
