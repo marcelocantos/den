@@ -42,17 +42,19 @@ Installed == IF settingsVer = "new" /\ receiptNew THEN "new"
 
 Start ==
     /\ pc = "start"
-    /\ pc' = IF Installed = "new" THEN "done" ELSE IF Fixed THEN "recover" ELSE "stage"
+    /\ pc' = IF Fixed THEN "recover" ELSE IF Installed = "new" THEN "done" ELSE "stage"
     /\ UNCHANGED <<dest, staging, backup, orphans, journal, receiptNew, settingsVer, oldDir,
                    crashes, restarts>>
 
 \* Fixed: the journal names an earlier run's staging directory; remove it.
+\* This runs before the "already installed" return (cask.cpp:736-743), so a
+\* run that died after recording the new version is still cleaned up.
 \* The journal is written (and synced) right after mkdtemp, before the copy.
 Recover ==
     /\ pc = "recover"
     /\ IF journal /\ staging # "none" THEN staging' = "none" ELSE UNCHANGED staging
     /\ journal' = FALSE
-    /\ pc' = "journal"
+    /\ pc' = IF Installed = "new" THEN "done" ELSE "journal"
     /\ UNCHANGED <<dest, backup, orphans, receiptNew, settingsVer, oldDir, crashes, restarts>>
 
 \* C1 + C4: version dir reset, new app copied into a fresh staging dir.

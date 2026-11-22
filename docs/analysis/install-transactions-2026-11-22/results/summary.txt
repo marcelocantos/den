@@ -1,0 +1,54 @@
+txn-crash-upgrade-atomic-current: violated (as expected; expected violated) 43 states generated, 29 distinct states found, 1 states left on queue.
+txn-crash-upgrade-recovers-current: violated (as expected; expected violated) 682 states generated, 440 distinct states found, 32 states left on queue.
+txn-crash-upgrade-falsekeg-current: violated (as expected; expected violated) 186 states generated, 124 distinct states found, 18 states left on queue.
+txn-crash-linkfail-recovers-current: violated (as expected; expected violated) 246 states generated, 172 distinct states found, 0 states left on queue.
+txn-crash-uninstall-recovers-current: holds (as expected; expected holds) 224 states generated, 135 distinct states found, 0 states left on queue.
+txn-double-upgrade-current: violated (as expected; expected violated) 9761 states generated, 5070 distinct states found, 660 states left on queue.
+txn-double-upgrade-falsekeg-current: violated (as expected; expected violated) 207 states generated, 132 distinct states found, 29 states left on queue.
+txn-double-upgrade-ptmp-current: violated (as expected; expected violated) 9660 states generated, 5187 distinct states found, 797 states left on queue.
+txn-double-upgrade-crash-current: violated (as expected; expected violated) 915 states generated, 480 distinct states found, 115 states left on queue.
+txn-upgrade-cleanup-current: violated (as expected; expected violated) 859 states generated, 446 distinct states found, 59 states left on queue.
+txn-upgrade-cleanup-falsekeg-current: violated (as expected; expected violated) 147 states generated, 98 distinct states found, 14 states left on queue.
+txn-upgrade-mat-current: violated (as expected; expected violated) 6225 states generated, 4017 distinct states found, 761 states left on queue.
+txn-upgrade-uninstall-current: violated (as expected; expected violated) 8756 states generated, 5479 distinct states found, 863 states left on queue.
+txn-crash-upgrade-atomic-fixed: violated (as expected; expected violated) 42 states generated, 29 distinct states found, 2 states left on queue.
+txn-crash-upgrade-recovers-fixed: violated (UNEXPECTED; expected holds) 489 states generated, 325 distinct states found, 25 states left on queue.
+txn-crash-upgrade-falsekeg-fixed: holds (as expected; expected holds) 1414 states generated, 903 distinct states found, 0 states left on queue.
+txn-crash-linkfail-recovers-fixed: holds (as expected; expected holds) 125 states generated, 98 distinct states found, 0 states left on queue.
+txn-crash-uninstall-recovers-fixed: holds (as expected; expected holds) 251 states generated, 155 distinct states found, 0 states left on queue.
+txn-double-upgrade-fixed: holds (as expected; expected holds) 1063 states generated, 602 distinct states found, 0 states left on queue.
+txn-double-upgrade-falsekeg-fixed: holds (as expected; expected holds) 1063 states generated, 602 distinct states found, 0 states left on queue.
+txn-double-upgrade-ptmp-fixed: holds (as expected; expected holds) 1063 states generated, 602 distinct states found, 0 states left on queue.
+txn-double-upgrade-crash-fixed: holds (as expected; expected holds) 24441 states generated, 12820 distinct states found, 0 states left on queue.
+txn-upgrade-cleanup-fixed: holds (as expected; expected holds) 195 states generated, 143 distinct states found, 0 states left on queue.
+txn-upgrade-cleanup-falsekeg-fixed: holds (as expected; expected holds) 195 states generated, 143 distinct states found, 0 states left on queue.
+txn-upgrade-mat-fixed: holds (as expected; expected holds) 216 states generated, 154 distinct states found, 0 states left on queue.
+txn-upgrade-uninstall-fixed: holds (as expected; expected holds) 279 states generated, 183 distinct states found, 0 states left on queue.
+sup-new-nowrongsignal-current: violated (as expected; expected violated) 122 states generated, 83 distinct states found, 37 states left on queue.
+sup-new-stoptruth-current: holds (as expected; expected holds) 540 states generated, 260 distinct states found, 0 states left on queue.
+sup-legacy-nowrongsignal-current: violated (as expected; expected violated) 103 states generated, 73 distinct states found, 34 states left on queue.
+sup-legacy-stoptruth-current: holds (as expected; expected holds) 530 states generated, 256 distinct states found, 0 states left on queue.
+sup-new-nowrongsignal-fixed: holds (as expected; expected holds) 434 states generated, 204 distinct states found, 0 states left on queue.
+sup-new-stoptruth-fixed: holds (as expected; expected holds) 434 states generated, 204 distinct states found, 0 states left on queue.
+sup-legacy-nowrongsignal-fixed: holds (as expected; expected holds) 506 states generated, 236 distinct states found, 0 states left on queue.
+sup-legacy-stoptruth-fixed: holds (as expected; expected holds) 506 states generated, 236 distinct states found, 0 states left on queue.
+dur-reorder-Readable-current: error (UNEXPECTED; expected violated) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-reorder-DurableWhenReported-current: error (UNEXPECTED; expected violated) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-reorder-KegWhole-current: error (UNEXPECTED; expected violated) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-reorder-KegDurableWhenReported-current: error (UNEXPECTED; expected violated) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-ordered-Readable-current: error (UNEXPECTED; expected holds) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-ordered-DurableWhenReported-current: error (UNEXPECTED; expected violated) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-ordered-KegWhole-current: error (UNEXPECTED; expected holds) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-ordered-KegDurableWhenReported-current: error (UNEXPECTED; expected violated) 1 states generated, 1 distinct states found, 0 states left on queue.
+dur-reorder-Readable-fixed: holds (as expected; expected holds) 720 states generated, 270 distinct states found, 0 states left on queue.
+dur-reorder-DurableWhenReported-fixed: holds (as expected; expected holds) 720 states generated, 270 distinct states found, 0 states left on queue.
+dur-reorder-KegWhole-fixed: holds (as expected; expected holds) 720 states generated, 270 distinct states found, 0 states left on queue.
+dur-reorder-KegDurableWhenReported-fixed: holds (as expected; expected holds) 720 states generated, 270 distinct states found, 0 states left on queue.
+dur-ordered-Readable-fixed: holds (as expected; expected holds) 696 states generated, 270 distinct states found, 0 states left on queue.
+dur-ordered-DurableWhenReported-fixed: holds (as expected; expected holds) 696 states generated, 270 distinct states found, 0 states left on queue.
+dur-ordered-KegWhole-fixed: holds (as expected; expected holds) 696 states generated, 270 distinct states found, 0 states left on queue.
+dur-ordered-KegDurableWhenReported-fixed: holds (as expected; expected holds) 696 states generated, 270 distinct states found, 0 states left on queue.
+cask-apppresent-current: violated (as expected; expected violated) 28 states generated, 23 distinct states found, 6 states left on queue.
+cask-recovers-current: violated (as expected; expected violated) 123 states generated, 91 distinct states found, 15 states left on queue.
+cask-apppresent-fixed: holds (as expected; expected holds) 149 states generated, 96 distinct states found, 0 states left on queue.
+cask-recovers-fixed: violated (UNEXPECTED; expected holds) 110 states generated, 76 distinct states found, 9 states left on queue.

@@ -280,11 +280,18 @@ MatGo(p) ==
     /\ Goto(p, "m_read")
     /\ UNCHANGED Store /\ UNCHANGED Env /\ UNCHANGED Ctl
 
-\* :333 manifest snapshot, :376 keg present, :382 linked version.
+\* :333 manifest snapshot (every manifest of the chain, once per pass).
 MRead(p) ==
     /\ pc[p] = "m_read"
-    /\ LET s == man IN
-       /\ SetLv(p, [lv[p] EXCEPT !.snap = s, !.cur = verrec, !.L0 = ledger])
+    /\ SetLv(p, [lv[p] EXCEPT !.snap = man])
+    /\ Goto(p, "m_cur")
+    /\ UNCHANGED Store /\ UNCHANGED Env /\ UNCHANGED Ctl
+
+\* :376 keg present, :382 linked version, read when the package's turn comes.
+MCur(p) ==
+    /\ pc[p] = "m_cur"
+    /\ LET s == lv[p].snap IN
+       /\ SetLv(p, [lv[p] EXCEPT !.cur = verrec, !.L0 = ledger])
        /\ Goto(p, IF s = 0
                   THEN IF verrec # 0 \/ \E f \in F : ledger[f] # 0 THEN "m_unl0" ELSE "m_end"
                   ELSE IF ~keg[s].ex THEN "m_end"
@@ -370,7 +377,7 @@ MOpt(p) ==
     /\ pc[p] = "m_opt"
     /\ opt' = IF Fixed THEN (IF keg[lv[p].snap].ex THEN lv[p].snap ELSE opt)
               ELSE EnsureOpt(lv[p].snap)
-    /\ Goto(p, IF verrec = lv[p].snap /\ lv[p].cur = lv[p].snap THEN "m_end" ELSE "m_ver")
+    /\ Goto(p, IF lv[p].cur = lv[p].snap THEN "m_end" ELSE "m_ver")   \* :407-411: no record
     /\ UNCHANGED <<man, link, ledger, verrec>> /\ UNCHANGED Store /\ UNCHANGED lv /\ UNCHANGED Ctl
 
 \* M5 record_prefix_linked_version.
@@ -463,7 +470,7 @@ Restart(p) ==
 Step(p) ==
     \/ Start(p) \/ Lock(p) \/ RmStep(p) \/ P0(p) \/ P1(p) \/ TClr(p) \/ Ext(p)
     \/ P5(p) \/ P7(p) \/ P8(p) \/ P9(p) \/ P11a(p) \/ P11b(p) \/ P13(p) \/ Man(p) \/ LinkCheck(p)
-    \/ Fail(p) \/ MatGo(p) \/ MRead(p) \/ MUnl0(p) \/ MUnl(p) \/ MUnlL(p) \/ MUnlV(p)
+    \/ Fail(p) \/ MatGo(p) \/ MRead(p) \/ MCur(p) \/ MUnl0(p) \/ MUnl(p) \/ MUnlL(p) \/ MUnlV(p)
     \/ MPlan(p) \/ MLink(p) \/ MWl(p) \/ MOpt(p) \/ MVer(p) \/ MEnd(p)
     \/ UnMan(p) \/ UnOpt(p) \/ CRead(p) \/ CNext(p) \/ COpt(p)
     \/ Finish(p) \/ Crash(p) \/ Restart(p)
