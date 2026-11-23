@@ -46,7 +46,9 @@ def main():
     subprocess.run(compile_cmd, cwd=build, check=True)
 
     link = ninja_command(build, "den")
-    link_cmd = shlex.split(link.split("&&")[0] if "&&" in link else link)
+    # CMake writes ": && <link command> && :".
+    segment = next(seg for seg in link.split("&&") if " -o " in seg)
+    link_cmd = shlex.split(segment)
     link_cmd = [str(obj) if a.endswith("src/main.cpp.o") else a for a in link_cmd]
     o_i = link_cmd.index("-o")
     link_cmd[o_i + 1] = str(exe)
