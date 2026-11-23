@@ -1,7 +1,6 @@
 # den install transactions: crash consistency and concurrency (2026-11-22)
 
-Status: in progress. Sections are filled and committed one at a time; a
-section that still says "pending" has not been written yet.
+Status: complete for the scope in section 9.
 
 Base: branch `filler/analysis-2026-11-22`, cut from `filler/fix-hunt-findings`
 at `dc19a44` (the reviewed hunt fixes, not yet on `master`).
@@ -12,6 +11,42 @@ always either the old state or the new state, never a mixture, and can two
 concurrent den commands corrupt it? And the designs for 🎯T94 (supervisor
 identity for service stop), 🎯T103 (concurrent pours of one keg) and 🎯T104
 (power-loss durability for settings, manifests and the trust ledger).
+
+## Answer
+
+**Old state or new state after a crash: no.** Killing den before each of
+its file-system mutations in turn (real code, section 4.4): `den upgrade`
+is left neither old nor new at 16 of 45 points, `den uninstall` at 7 of 10,
+a cask upgrade at 16 of 48; at one cask point the app is missing from the
+appdir. A window like this is expected with a link farm; what matters is
+that nothing closes it. Running the same command again leaves 13 of the
+upgrade points broken (the rerun finds nothing to upgrade and never
+relinks, D1), all 7 uninstall points (D12) and 16 cask points (stray app
+copies, D8). A second crash during the retry's cleanup of an unfinished
+keg makes den accept an empty keg as installed and exit 0 over it (D2),
+which is hunt finding #5 coming back through its own fix. Self-update
+swaps the binary with one `rename`, so a crash leaves the old or the new
+binary. It is not atomic with the trust replica and tag record (I15), and
+nothing in den survives a power cut by design (D13, 🎯T104).
+
+**Two concurrent den commands: yes, they corrupt it.** Reproduced on the
+real code, each with both commands reporting success or one failing
+cleanly: `den cleanup` deletes the keg a running upgrade just poured (D3);
+two upgrades of one formula (the daemon and the user) delete each other's
+kegs (D4, 🎯T103, wider than recorded); an upgrade undoes a finished
+uninstall (D5); a concurrent materialise reverts an upgrade's links (D6);
+two `den config set` lose `trust.unattended = refuse` (D9). The only lock
+covering this ground is the per-manifest one, and it covers one manifest
+read-modify-write.
+
+**Designs.** 🎯T94 (6.1), 🎯T103 (6.2) and 🎯T104 (6.3) rest on one store
+transaction (6.0): a store lock in the prefix, re-planning under it, an
+intent record finished by the next command, deletion by rename, ledger
+adoption, opt links moved at commit. Each is the `fixed` branch of a model
+and holds there to the stated bound, for every property the current code
+violates (section 4.3). One property no design here gives: a running
+command still shows a mixture until it finishes or the next den command
+repairs it, because the root env links file by file into a shared prefix.
 
 ## 1. What the system is (from the code)
 
@@ -1008,4 +1043,35 @@ Each was read in the code; none was reproduced.
 
 ## 9. Coverage
 
-Pending.
+Read in full: `src/provider/homebrew_provider.cpp` (1-560),
+`src/store/store.{h,cpp}`, `src/store/link.cpp`, `src/store/prefix_link.cpp`,
+`src/env/environment.cpp`, `src/env/version_change.{h,cpp}`,
+`src/env/manifest.cpp`, `src/env/manifest_impl.h`, `src/core/file_lock.h`,
+`src/selfupdate/selfupdate.cpp`, `src/daemon/upgrade_pass.cpp`.
+Read in the parts named in the text: `src/cli/install.cpp` (1-420),
+`src/supervisor/supervisor.cpp` (330-818), `src/cask/cask.cpp` (97-166,
+400-422, 480-1367), `src/settings/settings.cpp` (195-330),
+`src/trust/degraded_installs.cpp` (61-280), `src/daemon/daemon.cpp`
+(320-345, 405-415, 930-1082), `src/build/relocate.cpp` (43-63, 945-1000),
+`src/build/source_build.cpp` (415-480, 655-690), `src/tap/url_formula.cpp`
+(1120-1168), `src/cli/cli.cpp` (1100-1170). Searched, not read:
+`src/download/fetch.cpp`, `src/core/config.cpp`, `src/trust/unattended.*`.
+
+Not read: `src/selfupdate/launchd_restart.cpp`, `src/migrate/*`,
+`src/doctor/*`, `src/env/post_install.cpp`, `src/cask/uninstall_stanza.cpp`,
+`src/index/*`, the source-build pipeline past the keg marker, the
+non-Homebrew providers, `src/tap/tap.cpp` beyond its settings writes.
+
+Modelled: section 4.1, to the bounds stated there; every TLC run is
+exhaustive for its bound (`results/summary.txt`). Run on the real code:
+the crash sweep and races of 4.4, on macOS 26 (APFS, internal SSD and an
+external volume), private prefix.
+
+Not run: anything on Linux; a real power cut; real Mach-O relocation and
+the linkage check (D10 is model only); real supervisors and pid reuse
+(D11 is model only); a crash sweep of self-update; named environments;
+a prefix shared with Homebrew; two `DEN_HOME`s on one Cellar on the real
+code (modelled as `double_upgrade_ptmp`). No installed den, live
+`~/.den`, service, remote host or network was touched; every run used a
+scratch root under `scratch-root` or the session scratchpad, and TLC and
+builds ran through Pueue with two workers.
