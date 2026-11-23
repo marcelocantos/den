@@ -237,7 +237,7 @@ by nothing after the process that made them is gone.
 | `active_env` | `set_active_env` (`environment.cpp:794-816`) | `active_env.tmp` (fixed), `rename` | none |
 | `envs/ROOT/.den/prefix-links/<n>` | `write_ledger` (`prefix_link.cpp:50-70`) | `<n>%tmp` (fixed), `rename` | none |
 | `envs/ROOT/.den/prefix-linked/<n>`, `envs/<slug>/.den/linked/<n>` | in place, `O_TRUNC` | none | none |
-| daemon state | `write_daemon_state` (`daemon.cpp:328`) | temp + rename (hunt fix #9) | none against the CLI |
+| daemon state | `write_daemon_state` (`daemon.cpp:328`) | fixed `.tmp`, `fsync`, rename (hunt fix #9) | none against the CLI |
 | `services/<n>/sup.pid` | supervisor: `open` without `O_TRUNC`, `flock`, `ftruncate`, `write` (`supervisor.cpp:389-406`) | in place | the `flock` itself |
 
 ## 3. Invariants
@@ -1045,7 +1045,7 @@ without cutting power, which this analysis did not do.
 
 ## 7. Design findings that are not defects
 
-1. **Eleven hand-written "temp file, then rename" writers, each different.**
+1. **Twelve hand-written "temp file, then rename" writers, each different.**
    `write_manifest` (`manifest.cpp:216-232`, fixed `.tmp`), `save_json_atomic`
    (`settings.cpp:209-256`, fixed `.tmp`, mode set), `write_ledger` (trust,
    `degraded_installs.cpp:61-88`, `.tmp.<pid>`), `write_ledger` (links,
@@ -1055,12 +1055,13 @@ without cutting power, which this analysis did not do.
    `write_daemon_state` (`daemon.cpp:411`, fixed `.tmp`, the only one that
    `fsync`s), `refresh_packaged_replica` and
    `update_installed_tag_record` (`selfupdate.cpp:135-198`, `.new`), and the
-   supervisor's `write_atomic` (`supervisor.cpp:91`). Seven use a fixed temporary name that two processes can share (I9),
-   only one syncs, and only with `fsync` (I12), and they differ in whether a short write or a failed
-   rename is an error. One `durable_replace` (6.3) used by all of them fixes
-   the shared-name race and gives T104 one place to live. Cost: a small
-   module and eleven call-site changes, one of which (`relocate.cpp`) must
-   keep its permission handling.
+   supervisor's `write_atomic` (`supervisor.cpp:91`). All but the trust
+   ledger use a fixed temporary name that two processes can share (I9);
+   only one syncs, and only with `fsync` (I12); and they differ in whether
+   a short write or a failed rename is an error. One `durable_replace`
+   (6.3) used by all of them fixes the shared-name race and gives 🎯T104 one
+   place to live. Cost: a small module and twelve call-site changes, one of
+   which (`relocate.cpp`) must keep its permission handling.
 2. **Three predicates for "this keg is den's and complete", each partial.**
    `is_installed` (directory and no marker), `keg_owned_by_den` (receipt
    names the directory), and `undo_pour`'s "did not exist at T0". A marker-
