@@ -21,8 +21,8 @@
 21 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/DEN_RECEIPT.json.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/DEN_RECEIPT.json
 22 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/.den-pour-incomplete
 23 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.lock
-24 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.tmp.81522
-25 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.tmp.81522 -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json
+24 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.tmp.83943
+25 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.tmp.83943 -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json
 26 symlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/opt/.hello.den-tmp
 27 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/opt/.hello.den-tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/opt/hello
 28 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/manifests/ROOT/.lock

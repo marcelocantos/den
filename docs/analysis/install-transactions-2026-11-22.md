@@ -568,7 +568,9 @@ a named point, B runs to the end, A continues.
 | R8 | (crash) `den uninstall` after its manifest write; then `den uninstall` again | | `opt/hello` still points at the 1.0 keg (none) |
 
 R7 and R8 were first run by hand in the same scratch root and then added to
-`races.py`; section 9 says whether the committed rerun has finished.
+`races.py`. The committed file `results-harness/races.txt` comes from a
+second, complete run (Pueue task 1657). It reproduced all eight cases, with
+R1-R6 ending exactly as in the first run (task 1620).
 
 Probes (`lockprobe.c`, `syncprobe.c`, `results-probes.txt`): the lock and
 sync facts quoted in 6.1 and 6.3.
@@ -1153,9 +1155,13 @@ Not read: `src/selfupdate/launchd_restart.cpp`, `src/migrate/*`,
 non-Homebrew providers, `src/tap/tap.cpp` beyond its settings writes.
 
 Modelled: section 4.1, to the bounds stated there; every TLC run is
-exhaustive for its bound (`results/summary.txt`). Run on the real code:
-the crash sweep and races of 4.4, on macOS 26 (APFS, internal SSD and an
-external volume), private prefix.
+exhaustive for its bound (`results/summary.txt`, 60 runs, Pueue task 1652).
+Run on the real code: the crash sweep (Pueue task 1620) and races (tasks
+1620 and 1657) of 4.4, on macOS 26 with a private prefix, in a scratch root
+on the external APFS volume `scratch-root` names; the probes ran on the
+internal SSD and that volume (task 1621). Build: `den_lib` and `den` at
+`dc19a44`, Release (task 1619). No product code or existing test was
+changed.
 
 Not run: anything on Linux; a real power cut; real Mach-O relocation and
 the linkage check (D10 is model only); real supervisors and pid reuse
