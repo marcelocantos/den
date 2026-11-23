@@ -641,7 +641,8 @@ real code unless it says "model only".
   or `den install` of the same formula (one `DEN_HOME`), or two `DEN_HOME`s
   on one Cellar, can leave the keg deleted under a manifest and links that
   name it, with the command that "won" reporting success.
-- Mechanism: three paths, all reproduced. (a) `undo_pour` removes any keg
+- Mechanism: three paths, (a) and (b) reproduced on the real code, (c) in
+  the model. (a) `undo_pour` removes any keg
   that did not exist at this command's T0 and has a den receipt
   (`src/env/version_change.cpp:236`, `:254-291`), which includes the other
   command's finished keg, and `restore_opt_links` puts `opt/<n>` back to this
@@ -892,8 +893,9 @@ Design, as modelled:
 4. **Legacy supervisors** (holding a `flock` on `sup.pid`, with the child
    sharing the descriptor): detected as "`F_GETLK` on `sup.pid` reports a
    lock with `l_pid = -1` and there is no `fcntl` holder on `sup.lock`"
-   (on Linux, where the two lock kinds do not interact, as "`flock` busy"). The supervisor is identified by its pid
-   plus the `start_time` in its runtime state (`supervisor.cpp:424-428`)
+   (on Linux, where the two lock kinds do not interact, as "`flock`
+   busy"). The supervisor is identified by its pid plus the `start_time` in
+   its runtime state (`supervisor.cpp:424-428`)
    matched against the process start time; on a match it gets SIGTERM, which
    it handles. Otherwise nothing is signalled and the command says the
    service was started by an older den and must be stopped by hand. A
