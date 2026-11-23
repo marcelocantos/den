@@ -21,13 +21,14 @@ a cask upgrade at 16 of 48; at one cask point the app is missing from the
 appdir. A window like this is expected with a link farm; what matters is
 that nothing closes it. Running the same command again leaves 13 of the
 upgrade points broken (the rerun finds nothing to upgrade and never
-relinks, D1), all 7 uninstall points (D12) and 16 cask points (stray app
-copies, D8). A second crash during the retry's cleanup of an unfinished
+relinks, D1), all 7 uninstall points (D12) and 16 cask points (15 of them
+with whole app copies stranded in hidden directories, D8). A second crash during the retry's cleanup of an unfinished
 keg makes den accept an empty keg as installed and exit 0 over it (D2),
 which is hunt finding #5 coming back through its own fix. Self-update
 swaps the binary with one `rename`, so a crash leaves the old or the new
-binary. It is not atomic with the trust replica and tag record (I15), and
-nothing in den survives a power cut by design (D13, 🎯T104).
+binary. It is not atomic with the trust replica and tag record (I15). No
+write in den is synced, so what survives a power cut is undefined (D13,
+🎯T104).
 
 **Two concurrent den commands: yes, they corrupt it.** Reproduced on the
 real code, and in every case at least one command reported success over
@@ -91,9 +92,10 @@ Synchronisation that exists:
   `src/ruby/bundle.cpp:55`).
 
 Nothing serialises pours, materialise, cleanup, cask swaps, settings
-writes or self-update against each other. Nothing calls `fsync`,
-`F_FULLFSYNC` or syncs a directory anywhere in `src/` (`grep -rn
-"fsync\|F_FULLFSYNC\|F_BARRIERFSYNC" src` is empty).
+writes or self-update against each other. The only sync in `src/` is the
+daemon-state writer's `fsync` of its temporary file before the rename
+(`daemon.cpp:453`, hunt fix #9); nothing uses `F_FULLFSYNC` or syncs a
+directory (`grep -rn "fsync\|F_FULLFSYNC\|F_BARRIERFSYNC" src`).
 
 Recovery that exists: the `.den-pour-incomplete` marker (hunt fix #5) makes
 a keg renamed into the Cellar but not yet relocated look not installed, and
@@ -258,7 +260,7 @@ that shows it.
 | I9 | A `config.json` read-modify-write neither loses a concurrent update nor publishes another writer's bytes | nothing (no lock; fixed `config.json.tmp`) | two writers (`den config set`, `den tap add`, a cask install recording its version, `settings.cpp:209-256`, `cask.cpp:407-418`) interleave | violated: harness R6 (lost update); torn file by argument |
 | I10 | Writers of one manifest serialise | `with_manifest`'s `flock` (`manifest_impl.h:23-41`) | `den env create` writes without it (`cli.cpp:1123`), harmlessly (a new env) | holds by argument |
 | I11 | Trust-ledger updates serialise and a reported accept is on disk | the ledger lock and the hunt fix #4 | power loss (I12) | holds by argument for crashes |
-| I12 | A state file is never empty or torn after a power loss, and a reported update survives it | nothing: no `fsync` anywhere in `src/` | write-back may persist a rename before the data it names | violated in the model under that assumption (`dur-*-current`); platform-dependent, not tested on hardware |
+| I12 | A state file is never empty or torn after a power loss, and a reported update survives it | nothing, except the daemon state's plain `fsync` of its temp file (`daemon.cpp:453`) | write-back may persist a rename before the data it names | violated in the model under that assumption (`dur-*-current`); platform-dependent, not tested on hardware |
 | I13 | `stop_service` signals only this service's supervisor or child, and returns true only once both are dead | the `flock` on `sup.pid` as a liveness check (`supervisor.cpp:651`) | the supervisor dies and its pid is reused between the lock check and `kill` (`:651`-`:666`), or during the poll loop before the SIGKILL (`:673-691`); a legacy child holds the `flock`, so a dead legacy supervisor's reused pid is signalled | first half holds (`sup-*-stoptruth-current`); second violated (`sup-new-nowrongsignal-current`, `sup-legacy-nowrongsignal-current`) |
 | I14 | After a crash in self-update the den binary is the old or the new one, whole | one `rename` onto the binary (`selfupdate.cpp:508-523`) | power loss (I12): the renamed file's data may not be on disk | holds for crashes by argument (one atomic step); violated for power loss in the model |
 | I15 | After self-update the binary, `share/den/known_hashes.json` and `installed-tag` come from one release | nothing | a crash after S5 and before S6/S7 (`:525`, `:404`) leaves the new binary with the old replica | violated by argument (no reproduction run) |
@@ -771,7 +773,9 @@ real code unless it says "model only".
   manifest makes every mutation refuse; a zero-length den binary cannot
   update itself; a keg whose marker unlink persisted before its files'
   data is installed and empty.
-- Mechanism: no `fsync`, `F_FULLFSYNC` or directory sync anywhere in `src/`.
+- Mechanism: no file or directory sync on any of these writes; the only
+  sync in `src/` is the daemon state's `fsync` of its temporary file
+  (`daemon.cpp:453`), which on macOS does not reach past the drive's cache.
 - Repro: model `dur-reorder-*-current`, under the assumption that a rename
   or unlink can reach the disk before the data written just before it.
   Not tested by cutting power.
@@ -1042,10 +1046,11 @@ without cutting power, which this analysis did not do.
    `prefix_link.cpp:50-70`, `%tmp`), `mark_keg_owned` (`store.cpp:253-276`),
    `write_receipt` (`cask.cpp:143-163`), `set_active_env`
    (`environment.cpp:794-816`), `write_file` (`relocate.cpp:43-63`),
-   `write_daemon_state` (`daemon.cpp:411`, fixed `.tmp`), `refresh_packaged_replica` and
+   `write_daemon_state` (`daemon.cpp:411`, fixed `.tmp`, the only one that
+   `fsync`s), `refresh_packaged_replica` and
    `update_installed_tag_record` (`selfupdate.cpp:135-198`, `.new`), and the
    supervisor's `write_atomic` (`supervisor.cpp:91`). Seven use a fixed temporary name that two processes can share (I9),
-   none syncs (I12), and they differ in whether a short write or a failed
+   only one syncs, and only with `fsync` (I12), and they differ in whether a short write or a failed
    rename is an error. One `durable_replace` (6.3) used by all of them fixes
    the shared-name race and gives T104 one place to live. Cost: a small
    module and eleven call-site changes, one of which (`relocate.cpp`) must
