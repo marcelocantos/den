@@ -1,0 +1,39 @@
+holder pid 99046
+1 F_GETLK on a flock-held file: write-locked l_pid=-1
+5 fcntl F_SETLK on a flock-held file: Resource temporarily unavailable
+holder pid 99047
+2 F_GETLK on an fcntl-held file: write-locked l_pid=99047
+5b flock on an fcntl-held file: Resource temporarily unavailable
+6 proc_pidinfo start time of 99047: ok 1795394528.225572
+2b after the holder died: unlocked
+3 F_GETLK after the locking parent exited, child alive with the fd: unlocked
+4 F_GETLK while held: write-locked l_pid=99636
+4 F_GETLK after the holder opened and closed a second fd: unlocked
+== internal disk (scratchpad)
+file fsync: ok
+file F_FULLFSYNC: ok
+file F_BARRIERFSYNC: ok
+dir fsync: ok
+dir F_FULLFSYNC: ok
+dir F_BARRIERFSYNC: ok
+replace 4 KiB state file, no sync twice: 0.40 ms each
+replace 4 KiB state file, fsync twice: 19.56 ms each
+replace 4 KiB state file, F_FULLFSYNC twice: 72.38 ms each
+replace 4 KiB state file, F_BARRIERFSYNC twice: 57.31 ms each
+keg of 500 x 16 KiB: write only: 1513.9 ms
+keg of 500 x 16 KiB: fsync each, then one F_FULLFSYNC: 3669.1 ms
+keg of 500 x 16 KiB: F_FULLFSYNC each: 37647.3 ms
+== scratch-root volume
+file fsync: ok
+file F_FULLFSYNC: ok
+file F_BARRIERFSYNC: ok
+dir fsync: ok
+dir F_FULLFSYNC: ok
+dir F_BARRIERFSYNC: ok
+replace 4 KiB state file, no sync twice: 34.78 ms each
+replace 4 KiB state file, fsync twice: 73.53 ms each
+replace 4 KiB state file, F_FULLFSYNC twice: 241.26 ms each
+replace 4 KiB state file, F_BARRIERFSYNC twice: 166.72 ms each
+keg of 500 x 16 KiB: write only: 5742.2 ms
+keg of 500 x 16 KiB: fsync each, then one F_FULLFSYNC: 5126.6 ms
+keg of 500 x 16 KiB: F_FULLFSYNC each: 36995.4 ms

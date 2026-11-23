@@ -1,5 +1,5 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 110 and seed 588858083025325557 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 13599] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 59 and seed 4031695853119614598 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 31752] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/InstallTxn.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
@@ -10,14 +10,14 @@ Semantic processing of module Sequences
 Semantic processing of module FiniteSets
 Semantic processing of module TLC
 Semantic processing of module InstallTxn
-Starting... (2026-11-23 10:44:35)
+Starting... (2026-11-23 11:54:21)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 10:44:37.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 11:54:22.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
-  calculated (optimistic):  val = 5.2E-16
-216 states generated, 154 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 38.
+  calculated (optimistic):  val = 6.1E-16
+233 states generated, 165 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 40.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 06s at (2026-11-23 10:44:38)
+Finished in 08s at (2026-11-23 11:54:23)

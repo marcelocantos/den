@@ -1,5 +1,5 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 13 and seed 8331305373487650500 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 39698] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 110 and seed 1736887398860038633 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 77003] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/InstallTxn.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
@@ -10,9 +10,9 @@ Semantic processing of module Sequences
 Semantic processing of module FiniteSets
 Semantic processing of module TLC
 Semantic processing of module InstallTxn
-Starting... (2026-11-23 10:39:56)
+Starting... (2026-11-23 11:45:18)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 10:40:00.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 11:45:37.
 Error: Invariant Atomic is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -585,7 +585,7 @@ State 15: <P13 line 235, col 5 to line 238, col 98 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 16: <Crash line 447, col 5 to line 452, col 69 of module InstallTxn>
+State 16: <Crash line 454, col 5 to line 459, col 69 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -626,4 +626,4 @@ State 16: <Crash line 447, col 5 to line 452, col 69 of module InstallTxn>
 43 states generated, 29 distinct states found, 1 states left on queue.
 The depth of the complete state graph search is 17.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 09s at (2026-11-23 10:40:01)
+Finished in 52s at (2026-11-23 11:45:39)
