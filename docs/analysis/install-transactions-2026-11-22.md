@@ -213,8 +213,8 @@ that shows it.
 | # | Invariant (checkable) | Maintained by | How it breaks | Status |
 |---|---|---|---|---|
 | I1 | A keg directory that `is_installed` accepts (no `.den-pour-incomplete`) has every file, relocated, and a den receipt | the marker protocol: marker before P8, removed after P11 (`homebrew_provider.cpp:277-314`, `store.cpp:37-61`) | `remove_all` of a keg can delete the marker before the other entries: P0 `:126`, P5 `:265`, the relocation catch `:302`, `undo_pour` `version_change.cpp:279`, `cleanup_kegs` `store.cpp:584`; a crash, or a reader, in between sees a marker-less part keg. Two processes of one `DEN_HOME` share `cache/tmp-extract-<n>-<v>` (`:227`): one renames the other's freshly re-extracted, unmarked tree into the Cellar. The source build creates the keg directory before its marker (`source_build.cpp:673-674`). Power loss can persist the marker's unlink before the files' data | violated: model `txn-crash-upgrade-falsekeg-current`, `txn-double-upgrade-falsekeg-current`, `txn-upgrade-cleanup-falsekeg-current`; harness (4.3) |
-| I2 | Every link den made in the prefix is in that package's ledger `prefix-links/<n>`, so uninstall and upgrade remove it | `link_into_prefix` writes the ledger after linking (`prefix_link.cpp:331-366`) | a crash between the first `symlink` and `write_ledger` leaves links outside the ledger; the next pass plans "already linked to this exact file" and skips them without recording them (`:198-199`), so they stay after uninstall | violated: model `txn-crash-upgrade-recovers-current` (`NoOrphanLink`); harness |
-| I3 | When no den command is running, the version each manifest names is the version linked in its env (links, ledger, version record) | `apply_version_changes` writes the manifest then materialises (`version_change.cpp:501-523`) | a crash between T3 and the end of T4; a concurrent materialise that read the manifests before T3 and links after T4 (`environment.cpp:333` reads once, `:382` per package) | violated: model `txn-crash-upgrade-atomic-current`, `txn-upgrade-mat-current`; heals at the next materialise except for I2 |
+| I2 | Every link den made in the prefix is in that package's ledger `prefix-links/<n>`, so uninstall and upgrade remove it | `link_into_prefix` writes the ledger after linking (`prefix_link.cpp:331-366`) | a crash between the first `symlink` and `write_ledger` leaves links outside the ledger; the next pass plans "already linked to this exact file" and skips them without recording them (`:198-199`), so they stay after uninstall | violated: model `txn-crash-upgrade-orphan-current`, and by two concurrent materialises overwriting each other's ledger, `txn-upgrade-mat-current`; harness |
+| I3 | When no den command is running, the version each manifest names is the version linked in its env (links, ledger, version record) | `apply_version_changes` writes the manifest then materialises (`version_change.cpp:501-523`) | a crash between T3 and the end of T4; a concurrent materialise that read the manifests before T3 and links after T4 (`environment.cpp:333` reads once, `:382` per package) | violated: model `txn-crash-upgrade-atomic-current`, `txn-upgrade-mat-revert-current`; heals at the next materialise except for I2 |
 | I4 | A keg a manifest names exists and is whole | nothing removes a referenced keg: cleanup checks references (`store.cpp:542-566`), `undo_pour` checks `keg_existed` | cleanup computes references once, before a concurrent install writes its manifest, and deletes the keg that install just poured; a second pour's P5 deletes the first pour's finished keg; a failed second pour's `undo_pour` deletes the keg the first one poured (it did not exist at the second one's T0) | violated: model `txn-upgrade-cleanup-current`, `txn-double-upgrade-current`, `txn-double-upgrade-ptmp-current`; harness R1, R4, R5 |
 | I5 | `opt/<n>` points at the version the manifest uses | P13, M4, U4, the T1x/T2/T5 restores | P13 moves it before the manifest switches; after a crash there, `ensure_prefix_opt_link` never moves a den link backwards (`link.cpp:360`), and a rerun whose linkage check fails snapshots the moved link as "before" and leaves it | violated: model `txn-crash-linkfail-recovers-current` |
 | I6 | A finished `den uninstall` is not undone by an upgrade that started before it | nothing | T3 writes `bucket[name] = to` without checking the package is still there (`version_change.cpp:508`); the daemon's pending list is computed before the pass | violated: model `txn-upgrade-uninstall-current`; harness R3 |
@@ -290,12 +290,13 @@ manifest names 2.0 and `opt/hello` already points at 2.0. No den design that
 links file by file into a shared prefix avoids this window; the fixed
 design's answer is that the next den command finishes it (`Recovers`).
 
-**`txn-crash-upgrade-recovers-current`** (`NoOrphanLink`): the crash comes
-in M3 after the first `symlink` (`prefix_link.cpp:355`) and before
-`write_ledger` (`:366`). The rerun reads no version record, plans the
-existing link as "already linked to this exact file" (`:198-199`), links
-the rest, and writes a ledger without the first link. That link is never
-removed by `den uninstall` (M7 removes ledger entries only).
+**`txn-crash-upgrade-orphan-current`** (`NoOrphanLink`, one crash, one
+rerun): the crash comes in M3 after the first `symlink`
+(`prefix_link.cpp:355`) and before `write_ledger` (`:366`). The rerun reads
+no version record, plans the existing link as "already linked to this exact
+file" (`:198-199`), links the rest, and writes a ledger without the first
+link. That link is never removed by `den uninstall` (M7 removes ledger
+entries only).
 
 **`txn-crash-upgrade-falsekeg-current`**: crash after P8 (`homebrew_provider.cpp:279`)
 leaves `Cellar/hello/2.0` with the marker, not relocated. The rerun's P0
@@ -304,7 +305,11 @@ instant the directory is a marker-less, unrelocated keg with no receipt, and
 `is_installed` (`store.cpp:53-61`) accepts it. With a second crash there,
 the next rerun's P1 (`:132`) adopts it and it is linked with
 `@@HOMEBREW_PREFIX@@` placeholders: hunt finding #5, back through the
-recovery path that was added to fix it.
+recovery path that was added to fix it. `txn-crash-upgrade-recovers-current`
+is exactly that sequence run to the end: crash after P8, crash in the
+rerun's P0 after the marker went, second rerun adopts the keg (P1), records
+2.0 and links it; the command reports success over a keg that was never
+relocated and has no receipt.
 
 **`txn-crash-linkfail-recovers-current`**: the first run pours 2.0 and P13
 points `opt/hello` at it (`link.cpp:363-375`), then dies before T2. The rerun
@@ -339,12 +344,22 @@ End as above, with `opt/hello` back at 1.0.
 unreferenced den keg and is removed (`:584`); A records 2.0 and reports
 success; `opt/hello` is handed back to 1.0 (`:594-598`).
 
-**`txn-upgrade-mat-current`**: process B (any command that materialises the
-root env: another `den install`, `den uninstall`, the daemon's post-cycle
-`materialise`, `daemon.cpp:1019-1024`) reads the manifests (1.0), A
-completes the upgrade, then B reaches `hello`, reads the version record
-(2.0, `environment.cpp:382`), sees a version change, unlinks 2.0 and links
-1.0. The manifest says 2.0, the prefix serves 1.0.
+**`txn-upgrade-mat-current`** (`UpgradeHolds`): two materialises of the
+root env at once, A's (inside its upgrade) and B's (any other command that
+materialises: another `den install`, `den uninstall`, the daemon's
+post-cycle `materialise`, `daemon.cpp:1019-1024`). B reads the manifest
+(2.0) and the version record while A is between M2 and M3, so B also sees a
+version change; B plans one link as "already linked" (skipped, not
+recorded) and the other as a new link, which fails with `EEXIST` because A
+made it meanwhile (`prefix_link.cpp:355-358`, logged and not recorded); B
+then writes its ledger, read before A's `write_ledger`, over A's
+(`:331`, `:366`). The links serve 2.0 and the ledger is empty, so
+`den uninstall hello` later removes nothing from `<prefix>/bin`.
+**`txn-upgrade-mat-revert-current`** (`LinksMatchManifest`) is the other
+outcome of the same race: B reads the manifests before A's T3 (1.0), A
+completes, B reaches `hello`, reads the version record (2.0,
+`environment.cpp:382`), sees a change, unlinks 2.0 and links 1.0. The
+manifest says 2.0, the prefix serves 1.0.
 
 **`txn-upgrade-uninstall-current`**: A (an upgrade, typically the daemon's
 pass, whose pending list predates the uninstall) has planned and poured;
@@ -695,10 +710,11 @@ Each was read in the code; none was reproduced.
    rename publishes it while the other may still be writing into the same
    inode. Every reader re-verifies the hash, so the expected outcome is a
    failed download, not a bad keg. Not run.
-4. **Two root-env materialises of one package can lose ledger entries**:
-   `write_ledger` uses the fixed `<n>%tmp` and each pass writes the ledger it
-   read before linking (`prefix_link.cpp:331`, `:366`). Covered in spirit by
-   I2 and by the stale-materialise trace, not reproduced as a lost entry.
+4. **Two root-env materialises writing `<n>%tmp` at the same instant**
+   (`prefix_link.cpp:55`) can publish one writer's bytes under the other's
+   rename. The model treats each ledger write as atomic; the lost ledger
+   it does find (`txn-upgrade-mat-current`, section 5) comes from
+   read-before-link, write-after-link, not from the shared temp name.
 5. **`opt/.<n>.den-tmp` is shared** by concurrent `ensure_prefix_opt_link`
    and `release_prefix_opt_link` calls (`link.cpp:364`, `store.cpp:707`):
    one call can rename the other's temporary link. Expected effect: one
