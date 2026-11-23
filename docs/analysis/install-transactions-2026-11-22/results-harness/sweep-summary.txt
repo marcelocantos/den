@@ -1,0 +1,14 @@
+reference v1: manifest 1.0 | link bin/hello 1.0 | link bin/hello-extra 1.0 | link share/hello/data.txt 1.0 | ledger bin/hello 1.0 | ledger bin/hello-extra 1.0 | ledger share/hello/data.txt 1.0 | verrec 1.0 | opt 1.0 | keg 1.0 dir+receipt files=3/3 is_installed | keg 2.0 absent
+reference v2: manifest 2.0 | link bin/hello 2.0 | link bin/hello-extra 2.0 | link share/hello/data.txt 2.0 | ledger bin/hello 2.0 | ledger bin/hello-extra 2.0 | ledger share/hello/data.txt 2.0 | verrec 2.0 | opt 2.0 | keg 1.0 dir+receipt files=3/3 is_installed | keg 2.0 dir+receipt files=3/3 is_installed
+upgrade: 45 mutations; uninterrupted run ends v2
+  after crash: {'v1': 27, 'MIXED': 16, 'v2': 2}
+  after rerun: {'v2': 32, 'double:v2': 58, 'double:MIXED FALSE_KEG': 46, 'MIXED': 13}
+uninstall: 10 mutations; uninterrupted run ends none
+  after crash: {'v1': 3, 'MIXED': 7}
+  after rerun: {'none': 3, 'MIXED': 7}
+cleanup: 11 mutations; uninterrupted run ends v2
+  after crash: {'v2': 4, 'v2 FALSE_KEG': 7}
+  after rerun: {'v2': 7, 'v2 FALSE_KEG': 4}
+cask-upgrade: 48 mutations; uninterrupted run ends v2
+  after crash: {'v1': 24, 'MIXED STRAY_COPIES': 14, 'MIXED APP_MISSING STRAY_COPIES': 1, 'MIXED': 1, 'v2': 8}
+  after rerun: {'v2': 32, 'MIXED STRAY_COPIES': 15, 'MIXED': 1}

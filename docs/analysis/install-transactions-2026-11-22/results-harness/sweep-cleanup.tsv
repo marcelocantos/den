@@ -1,0 +1,12 @@
+k	mutation	after crash	difference	after rerun	difference
+1	1 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/bin/hello-extra	v2		rerun rc=0 v2	
+2	2 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/bin/hello	v2 FALSE_KEG	keg 1.0 dir+receipt files=2/3 is_installed	rerun rc=0 v2	
+3	3 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/bin	v2 FALSE_KEG	keg 1.0 dir+receipt files=1/3 is_installed	rerun rc=0 v2	
+4	4 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/DEN_RECEIPT.json	v2 FALSE_KEG	keg 1.0 dir+receipt files=1/3 is_installed	rerun rc=0 v2	
+5	5 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/share/hello/data.txt	v2 FALSE_KEG	keg 1.0 dir files=1/3 is_installed	rerun rc=0 v2 FALSE_KEG	keg 1.0 dir files=1/3 is_installed
+6	6 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/share/hello	v2 FALSE_KEG	keg 1.0 dir files=0/3 is_installed	rerun rc=0 v2 FALSE_KEG	keg 1.0 dir files=0/3 is_installed
+7	7 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0/share	v2 FALSE_KEG	keg 1.0 dir files=0/3 is_installed	rerun rc=0 v2 FALSE_KEG	keg 1.0 dir files=0/3 is_installed
+8	8 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/Cellar/hello/1.0	v2 FALSE_KEG	keg 1.0 dir files=0/3 is_installed	rerun rc=0 v2 FALSE_KEG	keg 1.0 dir files=0/3 is_installed
+9	9 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/cache/archives/fad8ccbce0f1529a00bf513db309e2c9a71dc5e38ccfa052544ff8801955fa1b.tar.gz	v2		rerun rc=0 v2	
+10	10 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/cache/archives/dcaca7ce8036527981ee4fe8fec5e0add3b0816b9a9aef05a7a5ba4780161e64.tar.gz	v2		rerun rc=0 v2	
+11	11 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/cache/archives	v2		rerun rc=0 v2	

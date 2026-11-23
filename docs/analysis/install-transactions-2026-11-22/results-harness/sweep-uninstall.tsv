@@ -1,0 +1,11 @@
+k	mutation	after crash	difference	after rerun	difference
+1	1 open /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/manifests/ROOT/.lock	v1		rerun rc=0 none	
+2	2 fopen /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/manifests/ROOT/manifest.json.tmp	v1		rerun rc=0 none	
+3	3 rename /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/manifests/ROOT/manifest.json.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/manifests/ROOT/manifest.json	v1		rerun rc=0 none	
+4	4 unlink /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/bin/hello	MIXED	manifest -	rerun rc=0 MIXED	
+5	5 unlink /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/bin/hello-extra	MIXED	manifest -; link bin/hello absent	rerun rc=0 MIXED	
+6	6 unlink /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/share/hello/data.txt	MIXED	manifest -; link bin/hello absent; link bin/hello-extra absent	rerun rc=0 MIXED	
+7	7 rmdir /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/share/hello	MIXED	manifest -; link bin/hello absent; link bin/hello-extra absent; link share/hello/data.txt absent	rerun rc=0 MIXED	
+8	8 unlink /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/envs/ROOT/.den/prefix-links/hello	MIXED	manifest -; link bin/hello absent; link bin/hello-extra absent; link share/hello/data.txt absent	rerun rc=0 MIXED	
+9	9 unlink /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/den/envs/ROOT/.den/prefix-linked/hello	MIXED	manifest -; link bin/hello absent; link bin/hello-extra absent; link share/hello/data.txt absent; ledger bin/hello -; ledger bin/hello-extra -; ledger share/hello/data.txt -	rerun rc=0 MIXED	
+10	10 unlink /Volumes/Storage/worktrees/den-install-txn-harness/sweep/root/prefix/opt/hello	MIXED	manifest -; link bin/hello absent; link bin/hello-extra absent; link share/hello/data.txt absent; ledger bin/hello -; ledger bin/hello-extra -; ledger share/hello/data.txt -; verrec -	rerun rc=0 MIXED	

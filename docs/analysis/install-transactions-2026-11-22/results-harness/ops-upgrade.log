@@ -1,0 +1,45 @@
+1 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0
+2 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello
+3 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0
+4 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/bin
+5 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/share
+6 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/share/hello
+7 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/share/hello/data.txt
+8 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/bin/hello-extra
+9 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/bin/hello
+10 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0/.den-pour-incomplete
+11 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello/2.0 -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0
+12 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/bin/hello-extra.tmp
+13 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/bin/hello-extra.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/bin/hello-extra
+14 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/bin/hello.tmp
+15 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/bin/hello.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/bin/hello
+16 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/share/hello/data.txt.tmp
+17 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/share/hello/data.txt.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/share/hello/data.txt
+18 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0/hello
+19 unlinkat /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/cache/tmp-extract-hello-2.0
+20 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/DEN_RECEIPT.json.tmp
+21 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/DEN_RECEIPT.json.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/DEN_RECEIPT.json
+22 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/Cellar/hello/2.0/.den-pour-incomplete
+23 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.lock
+24 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.tmp.81522
+25 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json.tmp.81522 -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/trust/degraded_installs.json
+26 symlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/opt/.hello.den-tmp
+27 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/opt/.hello.den-tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/opt/hello
+28 open /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/manifests/ROOT/.lock
+29 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/manifests/ROOT/manifest.json.tmp
+30 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/manifests/ROOT/manifest.json.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/manifests/ROOT/manifest.json
+31 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/bin/hello
+32 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/bin/hello-extra
+33 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/share/hello/data.txt
+34 rmdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/share/hello
+35 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/envs/ROOT/.den/prefix-links/hello
+36 unlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/envs/ROOT/.den/prefix-linked/hello
+37 symlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/bin/hello
+38 symlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/bin/hello-extra
+39 mkdir /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/share/hello
+40 symlink /Volumes/Storage/worktrees/den-install-txn-harness/races/root/prefix/share/hello/data.txt
+41 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/envs/ROOT/.den/prefix-links/hello%tmp
+42 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/envs/ROOT/.den/prefix-links/hello%tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/envs/ROOT/.den/prefix-links/hello
+43 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/envs/ROOT/.den/prefix-linked/hello
+44 fopen /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/activity.json.tmp
+45 rename /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/activity.json.tmp -> /Volumes/Storage/worktrees/den-install-txn-harness/races/root/den/activity.json

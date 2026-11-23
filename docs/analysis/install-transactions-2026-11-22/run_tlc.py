@@ -46,7 +46,9 @@ for design in ("current", "fixed"):
     txn(f"txn-crash-linkfail-recovers-{design}", "crash_linkfail", design, 1, 1,
         ["TypeOK", "Recovers"], bad)
     txn(f"txn-crash-uninstall-recovers-{design}", "crash_uninstall", design, 2, 2,
-        ["TypeOK", "Recovers", "NoOrphanLink"], "holds")
+        ["TypeOK", "Recovers", "NoOrphanLink"], bad)
+    txn(f"txn-crash-upgrade-rerun-{design}", "crash_upgrade", design, 1, 1,
+        ["Recovers"], bad)
     txn(f"txn-double-upgrade-{design}", "double_upgrade", design, 0, 0,
         ["TypeOK", "UpgradeHolds", "NoOrphanLink"], bad)
     txn(f"txn-double-upgrade-falsekeg-{design}", "double_upgrade", design, 0, 0,

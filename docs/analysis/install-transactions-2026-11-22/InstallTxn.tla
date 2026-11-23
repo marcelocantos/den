@@ -122,7 +122,10 @@ StartRm(p, v, ret) == /\ SetLv(p, [lv[p] EXCEPT !.rmV = v, !.ret = ret]) /\ Goto
 Start(p) ==
     /\ pc[p] = "start"
     /\ SetLv(p, [InitLv EXCEPT !.kegExisted = keg[2].ex, !.optBefore = opt])   \* T0
-    /\ Goto(p, CASE Op(p) = "upgrade"   -> IF Fixed THEN "tclr" ELSE "p0"
+    \* `den upgrade` selects only packages whose manifest version is older
+    \* than the index (install.cpp:398-430): a rerun after the manifest was
+    \* written does nothing, materialise included.
+    /\ Goto(p, CASE Op(p) = "upgrade"   -> IF Fixed THEN "tclr" ELSE IF man = 2 THEN "done" ELSE "p0"
                  [] Op(p) = "uninstall" -> IF Fixed THEN "lock" ELSE "un_man"
                  [] Op(p) = "cleanup"   -> IF Fixed THEN "lock" ELSE "c_read"
                  [] Op(p) = "mat"       -> IF Fixed THEN "lock" ELSE "mat_go")
@@ -135,7 +138,10 @@ Lock(p) ==
     /\ lock = "none"
     /\ lock' = p
     /\ SetLv(p, [lv[p] EXCEPT !.kegExisted = keg[2].ex, !.optBefore = opt])
-    /\ Goto(p, CASE Op(p) = "upgrade"   -> IF man = 0 THEN "done" ELSE "p0"
+    \* Fixed: the intent record of a crashed run is finished first; a
+    \* manifest that already names 2 means roll forward (materialise).
+    /\ Goto(p, CASE Op(p) = "upgrade"   -> IF man = 0 THEN "done"
+                                           ELSE IF man = 2 THEN "mat_go" ELSE "p0"
                  [] Op(p) = "uninstall" -> "un_man"
                  [] Op(p) = "cleanup"   -> "c_read"
                  [] Op(p) = "mat"       -> "mat_go")
@@ -398,14 +404,17 @@ MEnd(p) ==
 UnMan(p) ==
     /\ pc[p] = "un_man"
     /\ man' = 0
-    /\ SetLv(p, [lv[p] EXCEPT !.mret = "un_opt"])
+    \* poured doubles as "this run removed the package" (install.cpp:322-336)
+    /\ SetLv(p, [lv[p] EXCEPT !.mret = "un_opt", !.poured = (man # 0)])
     /\ Goto(p, "m_read")
     /\ UNCHANGED <<link, ledger, verrec, opt>> /\ UNCHANGED Store /\ UNCHANGED Ctl
 
-\* release_prefix_opt_link (store.cpp:631-723), for the one environment.
+\* release_prefix_opt_link (store.cpp:631-723), for the one environment,
+\* called only for names this run removed (install.cpp:350-363).  Fixed:
+\* decided from the state, so a rerun after a crash still releases it.
 UnOpt(p) ==
     /\ pc[p] = "un_opt"
-    /\ opt' = IF opt # 0 /\ Owned(opt) /\ man # opt
+    /\ opt' = IF (Fixed \/ lv[p].poured) /\ opt # 0 /\ Owned(opt) /\ man # opt
               THEN (IF man # 0 /\ Owned(man) THEN man ELSE 0) ELSE opt
     /\ Goto(p, "done")
     /\ UNCHANGED <<man, link, ledger, verrec>> /\ UNCHANGED Store /\ UNCHANGED lv /\ UNCHANGED Ctl
