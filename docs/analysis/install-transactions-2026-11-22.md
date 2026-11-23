@@ -402,8 +402,8 @@ Pending: final batch after the model fixes.
 `den` (compile and link lines taken from ninja, `run_harness.py`) and runs
 den's own `install_packages`, `upgrade_packages`, `uninstall_packages`,
 `cleanup_kegs`, `materialise`, `install_cask` and `set_setting` in a scratch
-root (under `scratch-root`) with a private prefix, `file://`-free cached
-bottles of a three-file formula `hello` 1.0 and 2.0 (Portable, with
+root (under `scratch-root`) with a private prefix, bottles pre-seeded in
+den's archive cache (nothing is downloaded) of a three-file formula `hello` 1.0 and 2.0 (Portable, with
 `@@HOMEBREW_PREFIX@@` in every file, so relocation runs), and a zipped fake
 `Demo.app` 1.0 and 2.0. `crashinj.c`, loaded with `DYLD_INSERT_LIBRARIES`,
 numbers every file-system mutation under the scratch root (open with
@@ -475,7 +475,211 @@ sync facts quoted in 6.1 and 6.3.
 
 ## 5. Confirmed defects
 
-Pending.
+Most severe first. Each title is the desired state. "Repro" names the real
+code run (4.4) and the model run (4.2); every one was reproduced on the
+real code unless it says "model only".
+
+### D1. After `den upgrade` is interrupted while linking, running it again relinks the package
+
+- Severity: **high**. A `kill`, a crash, a closed laptop lid with the
+  daemon mid-pass, or Ctrl-C during the link pass leaves the package's
+  commands missing from `<prefix>/bin` (or the old version linked under a
+  manifest naming the new one), and neither `den upgrade` nor the daemon
+  ever repairs it; it lasts until some unrelated command happens to
+  materialise.
+- Mechanism: the commit order is manifest (T3) then materialise (T4)
+  (`src/env/version_change.cpp:501-523`); a rerun of `den upgrade` selects
+  packages by comparing the manifest with the index
+  (`src/cli/install.cpp:398-430`), finds none, and returns before
+  materialising. The same holds for the daemon (`outdated_plan` →
+  `compute_pending`).
+- Repro: crash sweep, `den upgrade`, k = 31-43: 13 of 45 crash points stay
+  `MIXED` after the rerun. Model: `txn-crash-upgrade-rerun-current`.
+- Smallest fix: end `upgrade_packages` (and `install_packages`) with a
+  materialise of the active env when any manifest entry's linked version
+  record differs from the manifest, even when nothing was outdated; the
+  durable fix is the intent record of 6.0 item 3.
+
+### D2. A keg den is deleting is never accepted as installed
+
+- Severity: **high**. It brings hunt finding #5 back through the code that
+  fixed it: after two interrupted runs, `den upgrade` exits 0 over an empty
+  or unrelocated keg that den will never pour again; after an interrupted
+  `den cleanup`, an empty receipt-less keg stays for good as "installed,
+  not den's".
+- Mechanism: every keg removal is `fs::remove_all`, which deletes entries in
+  directory order; `.den-pour-incomplete` and `DEN_RECEIPT.json` can go
+  before the files, and `is_installed` accepts any directory without the
+  marker (`src/store/store.cpp:53-61`). Sites:
+  `src/provider/homebrew_provider.cpp:126` (P0), `:265` (P5), `:302`
+  (relocation catch), `src/env/version_change.cpp:279` (`undo_pour`),
+  `src/store/store.cpp:584` (`cleanup_kegs`).
+- Repro: crash sweep, double crash: 46 of 104 second crashes in P0 end
+  `MIXED FALSE_KEG` with the third run exiting 0; `den cleanup`: 7 of 11
+  crash points leave a `FALSE_KEG`, 4 survive a rerun. Model:
+  `txn-crash-upgrade-falsekeg-current`, `txn-crash-upgrade-recovers-current`.
+- Smallest fix: rename the keg to `<prefix>/var/den/trash/<n>-<v>-XXXXXX`
+  first, then delete the trash (6.0 item 5).
+
+### D3. `den cleanup` never deletes a keg that a running install or upgrade has poured
+
+- Severity: **high**. The install exits 0 and prints "Installed"/"upgraded";
+  the manifest names a keg that no longer exists, the package stays linked
+  at the old version (or, for a fresh install, is not linked at all), and
+  `opt/<n>` is handed back.
+- Mechanism: `cleanup_kegs` reads every manifest once
+  (`src/store/store.cpp:542-547`) and deletes each den-owned keg not
+  referenced (`:578-600`); a pour finishes and receipts its keg (P11)
+  before the install writes its manifest (T3). No lock separates them.
+- Repro: R1. Model: `txn-upgrade-cleanup-current`.
+- Smallest fix: the store lock (6.0 item 1) taken by `den cleanup` and by
+  the install from its pour to its manifest write.
+
+### D4. Two pours of one keg never remove each other's work (🎯T103, wider than recorded)
+
+- Severity: **high**. The daemon's upgrade pass and a user's `den upgrade`
+  or `den install` of the same formula (one `DEN_HOME`), or two `DEN_HOME`s
+  on one Cellar, can leave the keg deleted under a manifest and links that
+  name it, with the command that "won" reporting success.
+- Mechanism: three paths, all reproduced. (a) `undo_pour` removes any keg
+  that did not exist at this command's T0 and has a den receipt
+  (`src/env/version_change.cpp:236`, `:254-291`), which includes the other
+  command's finished keg, and `restore_opt_links` puts `opt/<n>` back to this
+  command's T0 view (`:420-428`). (b) P5 deletes whatever is at the keg path
+  (`src/provider/homebrew_provider.cpp:264-266`), including a finished,
+  linked keg poured after this command's P1 check. (c) Both commands extract
+  into the same `cache/tmp-extract-<n>-<v>` (`:227-230`); one can rename the
+  other's freshly re-extracted, unmarked tree into the Cellar, where it is
+  "installed" before it is relocated.
+- Repro: R4 (a), R5 (b). Model: `txn-double-upgrade-current` (c),
+  `txn-double-upgrade-ptmp-current` (a), `txn-double-upgrade-falsekeg-current`.
+- Smallest fix: 6.2 (store lock with re-check, `undo_pour` by ownership,
+  private extraction directory); the hunt's retry race is the same lock.
+
+### D5. A finished `den uninstall` stays finished
+
+- Severity: **medium**. An upgrade that planned before the uninstall (always
+  the case for the daemon, whose pending list predates the pass) puts the
+  package back, linked, at the newer version.
+- Mechanism: T3 sets `bucket[name] = to` for every change
+  (`src/env/version_change.cpp:508`) without checking that the entry is
+  still `from`.
+- Repro: R3. Model: `txn-upgrade-uninstall-current`.
+- Smallest fix: inside that `with_manifest` lambda, skip (and report) a
+  change with a non-empty `from` whose bucket entry is missing or no longer
+  equals `from`.
+
+### D6. A concurrent materialise neither puts back the links an upgrade replaced nor drops their ledger
+
+- Severity: **medium**. Any second den command that materialises the root
+  env during an upgrade (another install or uninstall, the daemon's
+  post-cycle materialise) can leave the prefix serving the old version
+  under a manifest naming the new one (until the next materialise), or
+  leave the new links with an empty ledger (for good: see D7).
+- Mechanism: `materialise_root` takes no lock, reads the manifests once
+  (`src/env/environment.cpp:333`) and the version record per package
+  (`:382`); `link_into_prefix` reads the ledger before linking and writes it
+  after (`src/store/prefix_link.cpp:331`, `:366`).
+- Repro: R2 (revert). Model: `txn-upgrade-mat-revert-current`,
+  `txn-upgrade-mat-current` (ledger lost).
+- Smallest fix: the store lock around every materialise.
+
+### D7. Every link den makes in the prefix is in the ledger, even after a crash
+
+- Severity: **medium**. Links outside the ledger survive `den uninstall`
+  and `den cleanup` and dangle once the keg goes; `brew` and the user see
+  a command den claims is uninstalled.
+- Mechanism: the ledger is written once, after the link pass
+  (`src/store/prefix_link.cpp:366`); a later pass skips a link that
+  already points at the keg without recording it (`:198-199`).
+- Repro: R7 (by hand, then in `races.py`). Model:
+  `txn-crash-upgrade-orphan-current`.
+- Smallest fix: record the skipped "already linked to this exact file"
+  entries in the ledger at `:198-199`.
+
+### D8. An interrupted cask upgrade leaves exactly one copy of the app, at its path
+
+- Severity: **medium**. For one window the app is missing from
+  `/Applications`; for most of the swap and commit phase, a crash leaves a
+  whole copy of an app version in a hidden `.den-staging-*` or
+  `.den-rollback-*` directory in `/Applications` that nothing finds again
+  (Launch Services may still register it).
+- Mechanism: two renames (`src/cask/cask.cpp:1120`, `:1178`); backup and
+  staging directories named by `mkdtemp` (`:748-756`) and recorded nowhere;
+  recovery looks only for the legacy fixed name (`:1123-1131`); a rerun that
+  finds the new version recorded returns before any cleanup (`:736-743`).
+- Repro: cask crash sweep (k = 27: no `Demo.app`; 15 of 48 leave copies after
+  the rerun). Model: `cask-apppresent-current`, `cask-recovers-current`.
+- Smallest fix: `renamex_np(staged, dest, RENAME_SWAP)` for the swap, and a
+  journal naming the staging directory, read before the "already
+  installed" return (modelled as `CaskSwap` "fixed").
+
+### D9. Two concurrent writers of `config.json` keep both updates
+
+- Severity: **medium**. Settings writes come from `den config set`,
+  `den tap add/remove` and every cask install and uninstall (which record
+  the cask's version). A lost update can silently undo
+  `trust.unattended = refuse`, re-enabling unattended single-source
+  installs; two writers can also publish one writer's bytes through the
+  shared `config.json.tmp`, and an unparsable `config.json` stops every den
+  command since hunt fix #3.
+- Mechanism: read, modify, write `config.json.tmp`, rename, with no lock
+  (`src/settings/settings.cpp:209-256`; callers `src/cask/cask.cpp:407-418`,
+  `src/tap/tap.cpp:255`, `:291`, `src/cli/cli.cpp:1329`).
+- Repro: R6.
+- Smallest fix: a lock around the read-modify-write and a unique temporary
+  name (`durable_replace`, 6.3).
+
+### D10. A crash during an upgrade never leaves `opt/<n>` on a keg the manifest does not use
+
+- Severity: **medium** (model only). After a crash between P13 and T3 and a
+  rerun whose linkage check rolls the change back, `opt/<n>` stays on the
+  new keg, so every installed keg that loads through `<prefix>/opt/<n>`
+  loads the keg the check found lacking a library.
+- Mechanism: P13 moves the link at pour time (`homebrew_provider.cpp:327`);
+  the rerun's T0 snapshot (`version_change.cpp:407`) already sees it moved;
+  `ensure_prefix_opt_link` never moves backwards (`link.cpp:360`).
+- Repro: model `txn-crash-linkfail-recovers-current` only (a real
+  reproduction needs Mach-O dylibs with a soname change).
+- Smallest fix: move the opt link at commit, not at pour (6.0 item 6).
+
+### D11. `den services stop` signals only its own supervisor and child (🎯T94)
+
+- Severity: **medium**. Needs a pid reused within the stop's window (or a
+  supervisor started by an older den), but the result is SIGTERM or SIGKILL
+  to an unrelated process of the same user.
+- Mechanism: lock check, then a pid read from a file, then `kill`
+  (`src/supervisor/supervisor.cpp:651-666`); the poll loop waits on
+  `pid_alive`, which a reused pid satisfies, then SIGKILLs it (`:673-691`);
+  a legacy child keeps the `flock`.
+- Repro: model `sup-new-nowrongsignal-current`,
+  `sup-legacy-nowrongsignal-current`. Not run on real processes.
+- Fix: 6.1.
+
+### D12. An interrupted `den uninstall` releases `opt/<n>` when run again
+
+- Severity: **low**. `opt/<n>` keeps advertising (and shebangs keep running)
+  a version no env uses, until `den cleanup` deletes that keg.
+- Mechanism: `release_prefix_opt_link` runs only for names this invocation
+  removed from the manifest (`src/cli/install.cpp:350-363`); the rerun
+  removed nothing.
+- Repro: crash sweep, `den uninstall`, 7 of 10; R8. Model:
+  `txn-crash-uninstall-recovers-current`.
+- Smallest fix: release the opt link for every requested name that no env
+  references, not only those removed this time.
+
+### D13. A state file or keg is not empty after a power cut (🎯T104)
+
+- Severity: **high if the platform behaves as assumed** (model only). A
+  zero-length `config.json` stops every den command; a zero-length
+  manifest makes every mutation refuse; a zero-length den binary cannot
+  update itself; a keg whose marker unlink persisted before its files'
+  data is installed and empty.
+- Mechanism: no `fsync`, `F_FULLFSYNC` or directory sync anywhere in `src/`.
+- Repro: model `dur-reorder-*-current`, under the assumption that a rename
+  or unlink can reach the disk before the data written just before it.
+  Not tested by cutting power.
+- Fix: 6.3.
 
 ## 6. Designs for 🎯T94, 🎯T103, 🎯T104
 
