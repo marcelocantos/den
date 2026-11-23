@@ -1,158 +1,17 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 36 and seed 3729822922318390062 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 92738] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 63 and seed 1901223156977219212 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 38469] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/CaskSwap.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module CaskSwap
-Starting... (2026-11-23 10:49:23)
+Starting... (2026-11-23 12:00:09)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 10:49:26.
-Error: Invariant Recovers is violated.
-Error: The behavior up to this point is:
-State 1: <Initial predicate>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 0
-/\ journal = FALSE
-/\ pc = "start"
-/\ staging = "none"
-/\ dest = "old"
-/\ orphans = 0
-
-State 2: <Start line 44, col 5 to line 47, col 38 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 0
-/\ journal = FALSE
-/\ pc = "recover"
-/\ staging = "none"
-/\ dest = "old"
-/\ orphans = 0
-
-State 3: <Recover line 52, col 5 to line 56, col 94 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 0
-/\ journal = FALSE
-/\ pc = "journal"
-/\ staging = "none"
-/\ dest = "old"
-/\ orphans = 0
-
-State 4: <Journal line 70, col 5 to line 71, col 103 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 0
-/\ journal = TRUE
-/\ pc = "stage"
-/\ staging = "none"
-/\ dest = "old"
-/\ orphans = 0
-
-State 5: <Stage line 61, col 5 to line 67, col 74 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 0
-/\ journal = TRUE
-/\ pc = "swap"
-/\ staging = "new"
-/\ dest = "old"
-/\ orphans = 0
-
-State 6: <Swap line 91, col 5 to line 95, col 97 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 0
-/\ journal = TRUE
-/\ pc = "receipt"
-/\ staging = "old"
-/\ dest = "new"
-/\ orphans = 0
-
-State 7: <Receipt line 98, col 5 to line 99, col 100 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = TRUE
-/\ crashes = 0
-/\ journal = TRUE
-/\ pc = "settings"
-/\ staging = "old"
-/\ dest = "new"
-/\ orphans = 0
-
-State 8: <Settings line 102, col 5 to line 103, col 99 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "new"
-/\ backup = "none"
-/\ receiptNew = TRUE
-/\ crashes = 0
-/\ journal = TRUE
-/\ pc = "commit"
-/\ staging = "old"
-/\ dest = "new"
-/\ orphans = 0
-
-State 9: <Crash line 113, col 5 to line 115, col 103 of module CaskSwap>
-/\ restarts = 0
-/\ oldDir = TRUE
-/\ settingsVer = "new"
-/\ backup = "none"
-/\ receiptNew = TRUE
-/\ crashes = 1
-/\ journal = TRUE
-/\ pc = "crashed"
-/\ staging = "old"
-/\ dest = "new"
-/\ orphans = 0
-
-State 10: <Restart line 118, col 5 to line 120, col 102 of module CaskSwap>
-/\ restarts = 1
-/\ oldDir = TRUE
-/\ settingsVer = "new"
-/\ backup = "none"
-/\ receiptNew = TRUE
-/\ crashes = 1
-/\ journal = TRUE
-/\ pc = "start"
-/\ staging = "old"
-/\ dest = "new"
-/\ orphans = 0
-
-State 11: <Start line 44, col 5 to line 47, col 38 of module CaskSwap>
-/\ restarts = 1
-/\ oldDir = TRUE
-/\ settingsVer = "new"
-/\ backup = "none"
-/\ receiptNew = TRUE
-/\ crashes = 1
-/\ journal = TRUE
-/\ pc = "done"
-/\ staging = "old"
-/\ dest = "new"
-/\ orphans = 0
-
-110 states generated, 76 distinct states found, 9 states left on queue.
-The depth of the complete state graph search is 13.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:00:14.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 2.9E-16
+152 states generated, 98 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 18.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 06s at (2026-11-23 10:49:26)
+Finished in 14s at (2026-11-23 12:00:15)

@@ -1,12 +1,12 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 39 and seed -1588048837242142332 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 77441] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 102 and seed -176190444699146786 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 19529] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/CaskSwap.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module CaskSwap
-Starting... (2026-11-23 10:48:57)
+Starting... (2026-11-23 11:59:25)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 10:48:59.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 11:59:28.
 Error: Invariant AppPresent is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -22,85 +22,59 @@ State 1: <Initial predicate>
 /\ dest = "old"
 /\ orphans = 0
 
-State 2: <Crash line 113, col 5 to line 115, col 103 of module CaskSwap>
+State 2: <Start line 44, col 5 to line 47, col 38 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
 /\ backup = "none"
 /\ receiptNew = FALSE
-/\ crashes = 1
-/\ journal = FALSE
-/\ pc = "crashed"
-/\ staging = "none"
-/\ dest = "old"
-/\ orphans = 0
-
-State 3: <Restart line 118, col 5 to line 120, col 102 of module CaskSwap>
-/\ restarts = 1
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 1
-/\ journal = FALSE
-/\ pc = "start"
-/\ staging = "none"
-/\ dest = "old"
-/\ orphans = 0
-
-State 4: <Start line 44, col 5 to line 47, col 38 of module CaskSwap>
-/\ restarts = 1
-/\ oldDir = TRUE
-/\ settingsVer = "old"
-/\ backup = "none"
-/\ receiptNew = FALSE
-/\ crashes = 1
+/\ crashes = 0
 /\ journal = FALSE
 /\ pc = "stage"
 /\ staging = "none"
 /\ dest = "old"
 /\ orphans = 0
 
-State 5: <Stage line 61, col 5 to line 67, col 74 of module CaskSwap>
-/\ restarts = 1
+State 3: <Stage line 63, col 5 to line 69, col 74 of module CaskSwap>
+/\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
 /\ backup = "none"
 /\ receiptNew = FALSE
-/\ crashes = 1
+/\ crashes = 0
 /\ journal = FALSE
 /\ pc = "save"
 /\ staging = "new"
 /\ dest = "old"
 /\ orphans = 0
 
-State 6: <Save line 77, col 5 to line 80, col 98 of module CaskSwap>
-/\ restarts = 1
+State 4: <Save line 79, col 5 to line 82, col 98 of module CaskSwap>
+/\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
 /\ backup = "old"
 /\ receiptNew = FALSE
-/\ crashes = 1
+/\ crashes = 0
 /\ journal = FALSE
 /\ pc = "place"
 /\ staging = "new"
 /\ dest = "none"
 /\ orphans = 0
 
-State 7: <Crash line 113, col 5 to line 115, col 103 of module CaskSwap>
-/\ restarts = 1
+State 5: <Crash line 115, col 5 to line 117, col 103 of module CaskSwap>
+/\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
 /\ backup = "old"
 /\ receiptNew = FALSE
-/\ crashes = 2
+/\ crashes = 1
 /\ journal = FALSE
 /\ pc = "crashed"
 /\ staging = "new"
 /\ dest = "none"
 /\ orphans = 0
 
-28 states generated, 23 distinct states found, 6 states left on queue.
-The depth of the complete state graph search is 8.
+36 states generated, 27 distinct states found, 7 states left on queue.
+The depth of the complete state graph search is 7.
 The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 2 and the 95th percentile is 2).
-Finished in 04s at (2026-11-23 10:48:59)
+Finished in 04s at (2026-11-23 11:59:28)

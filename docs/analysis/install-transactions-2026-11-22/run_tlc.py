@@ -37,6 +37,10 @@ for design in ("current", "fixed"):
         ["Atomic"], "violated")
     txn(f"txn-crash-upgrade-recovers-{design}", "crash_upgrade", design, 2, 2,
         ["TypeOK", "Recovers", "NoOrphanLink"], bad)
+    txn(f"txn-crash-upgrade-orphan-{design}", "crash_upgrade", design, 1, 1,
+        ["NoOrphanLink"], bad)
+    txn(f"txn-upgrade-mat-revert-{design}", "upgrade_mat", design, 0, 0,
+        ["LinksMatchManifest"], bad)
     txn(f"txn-crash-upgrade-falsekeg-{design}", "crash_upgrade", design, 2, 2,
         ["NoFalseKeg"], bad)
     txn(f"txn-crash-linkfail-recovers-{design}", "crash_linkfail", design, 1, 1,

@@ -1,12 +1,12 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 46 and seed 7763975049292725374 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 82462] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 39 and seed 8241673045950495573 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 23125] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/CaskSwap.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module CaskSwap
-Starting... (2026-11-23 10:49:05)
+Starting... (2026-11-23 11:59:32)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 10:49:08.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 11:59:34.
 Error: Invariant Recovers is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -35,7 +35,7 @@ State 2: <Start line 44, col 5 to line 47, col 38 of module CaskSwap>
 /\ dest = "old"
 /\ orphans = 0
 
-State 3: <Stage line 61, col 5 to line 67, col 74 of module CaskSwap>
+State 3: <Stage line 63, col 5 to line 69, col 74 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
@@ -48,7 +48,7 @@ State 3: <Stage line 61, col 5 to line 67, col 74 of module CaskSwap>
 /\ dest = "old"
 /\ orphans = 0
 
-State 4: <Save line 77, col 5 to line 80, col 98 of module CaskSwap>
+State 4: <Save line 79, col 5 to line 82, col 98 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
@@ -61,7 +61,7 @@ State 4: <Save line 77, col 5 to line 80, col 98 of module CaskSwap>
 /\ dest = "none"
 /\ orphans = 0
 
-State 5: <Place line 84, col 5 to line 87, col 97 of module CaskSwap>
+State 5: <Place line 86, col 5 to line 89, col 97 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
@@ -74,7 +74,7 @@ State 5: <Place line 84, col 5 to line 87, col 97 of module CaskSwap>
 /\ dest = "new"
 /\ orphans = 0
 
-State 6: <Receipt line 98, col 5 to line 99, col 100 of module CaskSwap>
+State 6: <Receipt line 100, col 5 to line 101, col 100 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "old"
@@ -87,7 +87,7 @@ State 6: <Receipt line 98, col 5 to line 99, col 100 of module CaskSwap>
 /\ dest = "new"
 /\ orphans = 0
 
-State 7: <Settings line 102, col 5 to line 103, col 99 of module CaskSwap>
+State 7: <Settings line 104, col 5 to line 105, col 99 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "new"
@@ -100,7 +100,7 @@ State 7: <Settings line 102, col 5 to line 103, col 99 of module CaskSwap>
 /\ dest = "new"
 /\ orphans = 0
 
-State 8: <Crash line 113, col 5 to line 115, col 103 of module CaskSwap>
+State 8: <Crash line 115, col 5 to line 117, col 103 of module CaskSwap>
 /\ restarts = 0
 /\ oldDir = TRUE
 /\ settingsVer = "new"
@@ -113,7 +113,7 @@ State 8: <Crash line 113, col 5 to line 115, col 103 of module CaskSwap>
 /\ dest = "new"
 /\ orphans = 0
 
-State 9: <Restart line 118, col 5 to line 120, col 102 of module CaskSwap>
+State 9: <Restart line 120, col 5 to line 122, col 102 of module CaskSwap>
 /\ restarts = 1
 /\ oldDir = TRUE
 /\ settingsVer = "new"
@@ -139,7 +139,7 @@ State 10: <Start line 44, col 5 to line 47, col 38 of module CaskSwap>
 /\ dest = "new"
 /\ orphans = 0
 
-123 states generated, 91 distinct states found, 15 states left on queue.
+130 states generated, 98 distinct states found, 18 states left on queue.
 The depth of the complete state graph search is 12.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 04s at (2026-11-23 10:49:08)
+Finished in 03s at (2026-11-23 11:59:34)

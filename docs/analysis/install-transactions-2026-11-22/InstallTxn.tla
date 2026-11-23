@@ -532,4 +532,9 @@ UninstallSticks == (AtRest /\ NoCrashLeft /\ Succeeded("uninstall")) => man = 0
 \* missing from the ledger (such a link is never removed by uninstall).
 NoOrphanLink == (AtRest /\ NoCrashLeft) => \A f \in F : link[f] # 0 => ledger[f] = link[f]
 
+\* (G) After an upgrade reported success, the prefix serves the version the
+\* manifest names (a concurrent materialise does not put the old one back).
+LinksMatchManifest == (AtRest /\ NoCrashLeft /\ Succeeded("upgrade"))
+                          => \A f \in F : link[f] = man
+
 =============================================================================

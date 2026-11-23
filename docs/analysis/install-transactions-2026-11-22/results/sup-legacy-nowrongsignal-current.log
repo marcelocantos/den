@@ -1,12 +1,12 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 103 and seed -4494685258900195261 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 39851] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 27 and seed 2850944149261554758 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 51967] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/Supervisor.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Supervisor
-Starting... (2026-11-23 10:45:17)
+Starting... (2026-11-23 11:54:52)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 10:45:19.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 11:54:55.
 Error: Invariant NoWrongSignal is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -21,10 +21,10 @@ State 1: <Initial predicate>
 /\ reuses = 0
 /\ supFile = 1
 
-State 2: <SupDies line 65, col 5 to line 68, col 46 of module Supervisor>
-/\ owner = <<"none", "C">>
+State 2: <Stopper line 192, col 12 to line 193, col 67 of module Supervisor>
+/\ owner = <<"S", "C">>
 /\ falseSuccess = FALSE
-/\ spc = "start"
+/\ spc = "term"
 /\ svcFile = 2
 /\ flockHolders = {"S", "C"}
 /\ stopping = FALSE
@@ -33,19 +33,19 @@ State 2: <SupDies line 65, col 5 to line 68, col 46 of module Supervisor>
 /\ reuses = 0
 /\ supFile = 1
 
-State 3: <Reuse line 90, col 5 to line 95, col 33 of module Supervisor>
-/\ owner = <<"U", "C">>
+State 3: <SupDies line 65, col 5 to line 68, col 46 of module Supervisor>
+/\ owner = <<"none", "C">>
 /\ falseSuccess = FALSE
-/\ spc = "start"
+/\ spc = "term"
 /\ svcFile = 2
 /\ flockHolders = {"S", "C"}
 /\ stopping = FALSE
 /\ wrongSignal = FALSE
 /\ polls = 0
-/\ reuses = 1
+/\ reuses = 0
 /\ supFile = 1
 
-State 4: <Stopper line 192, col 12 to line 193, col 67 of module Supervisor>
+State 4: <Reuse line 90, col 5 to line 95, col 33 of module Supervisor>
 /\ owner = <<"U", "C">>
 /\ falseSuccess = FALSE
 /\ spc = "term"
@@ -69,7 +69,7 @@ State 5: <Stopper line 192, col 12 to line 193, col 67 of module Supervisor>
 /\ reuses = 1
 /\ supFile = 1
 
-103 states generated, 73 distinct states found, 34 states left on queue.
+79 states generated, 56 distinct states found, 25 states left on queue.
 The depth of the complete state graph search is 6.
-The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 4 and the 95th percentile is 4).
-Finished in 05s at (2026-11-23 10:45:19)
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 3 and the 95th percentile is 3).
+Finished in 05s at (2026-11-23 11:54:56)
