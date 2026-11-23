@@ -1,12 +1,12 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 63 and seed 1901223156977219212 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 38469] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 62 and seed -4489697332195775029 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 63817] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/CaskSwap.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module CaskSwap
-Starting... (2026-11-23 12:00:09)
+Starting... (2026-11-23 12:36:35)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 12:00:14.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:36:37.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
@@ -14,4 +14,4 @@ Model checking completed. No error has been found.
 152 states generated, 98 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 18.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 14s at (2026-11-23 12:00:15)
+Finished in 04s at (2026-11-23 12:36:37)

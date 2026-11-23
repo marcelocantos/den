@@ -1,12 +1,12 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 72 and seed -6789960674310589033 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 44264] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 114 and seed -712995376030161733 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 93582] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/Supervisor.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Supervisor
-Starting... (2026-11-23 11:54:39)
+Starting... (2026-11-23 12:34:22)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 11:54:41.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:34:22.
 Error: Invariant NoWrongSignal is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -69,7 +69,7 @@ State 5: <Stopper line 192, col 12 to line 193, col 67 of module Supervisor>
 /\ reuses = 1
 /\ supFile = 1
 
-116 states generated, 81 distinct states found, 39 states left on queue.
+119 states generated, 81 distinct states found, 36 states left on queue.
 The depth of the complete state graph search is 6.
 The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 4 and the 95th percentile is 4).
-Finished in 03s at (2026-11-23 11:54:41)
+Finished in 02s at (2026-11-23 12:34:23)

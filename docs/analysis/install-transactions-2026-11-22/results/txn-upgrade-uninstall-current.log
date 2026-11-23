@@ -1,5 +1,5 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 20 and seed -7948778279947379161 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 36097] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 51 and seed -9101262972422244089 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 36565] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/InstallTxn.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
@@ -10,10 +10,9 @@ Semantic processing of module Sequences
 Semantic processing of module FiniteSets
 Semantic processing of module TLC
 Semantic processing of module InstallTxn
-Starting... (2026-11-23 11:51:36)
+Starting... (2026-11-23 12:32:39)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 11:51:41.
-Progress(30) at 2026-11-23 11:51:44: 2,601 states generated (2,601 s/min), 1,617 distinct states found (1,617 ds/min), 283 states left on queue.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:32:39.
 Error: Invariant UninstallSticks is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -70,7 +69,7 @@ State 1: <Initial predicate>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 2: <Start line 123, col 5 to line 129, col 56 of module InstallTxn>
+State 2: <Start line 123, col 5 to line 132, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -124,7 +123,7 @@ State 2: <Start line 123, col 5 to line 129, col 56 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 3: <P0 line 146, col 5 to line 148, col 56 of module InstallTxn>
+State 3: <P0 line 152, col 5 to line 154, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -178,7 +177,7 @@ State 3: <P0 line 146, col 5 to line 148, col 56 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 4: <P1 line 152, col 5 to line 157, col 98 of module InstallTxn>
+State 4: <Start line 123, col 5 to line 132, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -199,7 +198,7 @@ State 4: <P1 line 152, col 5 to line 157, col 98 of module InstallTxn>
         mret |-> "none",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
+        optBefore |-> 1,
         poured |-> FALSE,
         snap |-> 0,
         cur |-> 0,
@@ -213,7 +212,7 @@ State 4: <P1 line 152, col 5 to line 157, col 98 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "tclr", b |-> "start"]
+/\ pc = [a |-> "p1", b |-> "un_man"]
 /\ lock = "none"
 /\ man = 1
 /\ crashes = 0
@@ -232,7 +231,7 @@ State 4: <P1 line 152, col 5 to line 157, col 98 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 5: <TClr line 161, col 5 to line 165, col 54 of module InstallTxn>
+State 5: <P1 line 158, col 5 to line 163, col 98 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -253,7 +252,7 @@ State 5: <TClr line 161, col 5 to line 165, col 54 of module InstallTxn>
         mret |-> "none",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
+        optBefore |-> 1,
         poured |-> FALSE,
         snap |-> 0,
         cur |-> 0,
@@ -265,9 +264,9 @@ State 5: <TClr line 161, col 5 to line 165, col 54 of module InstallTxn>
         refs |-> 0 ] ]
 /\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {}] ]
+  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "ext", b |-> "start"]
+/\ pc = [a |-> "tclr", b |-> "un_man"]
 /\ lock = "none"
 /\ man = 1
 /\ crashes = 0
@@ -286,7 +285,115 @@ State 5: <TClr line 161, col 5 to line 165, col 54 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 6: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
+State 6: <TClr line 167, col 5 to line 171, col 54 of module InstallTxn>
+/\ lv = [ a |->
+      [ ret |-> "none",
+        mret |-> "none",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> FALSE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 1,
+        cands |-> {},
+        refs |-> 0 ],
+  b |->
+      [ ret |-> "none",
+        mret |-> "none",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> FALSE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 1,
+        cands |-> {},
+        refs |-> 0 ] ]
+/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {}] ]
+/\ link = [f1 |-> 1, f2 |-> 1]
+/\ pc = [a |-> "ext", b |-> "un_man"]
+/\ lock = "none"
+/\ man = 1
+/\ crashes = 0
+/\ restarts = [a |-> 0, b |-> 0]
+/\ verrec = 1
+/\ opt = 1
+/\ ledger = [f1 |-> 1, f2 |-> 1]
+/\ keg = << [ ex |-> TRUE,
+     marker |-> FALSE,
+     receipt |-> TRUE,
+     reloc |-> TRUE,
+     files |-> {"f1", "f2"} ],
+   [ ex |-> FALSE,
+     marker |-> FALSE,
+     receipt |-> FALSE,
+     reloc |-> FALSE,
+     files |-> {} ] >>
+
+State 7: <UnMan line 405, col 5 to line 410, col 82 of module InstallTxn>
+/\ lv = [ a |->
+      [ ret |-> "none",
+        mret |-> "none",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> FALSE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 1,
+        cands |-> {},
+        refs |-> 0 ],
+  b |->
+      [ ret |-> "none",
+        mret |-> "un_opt",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 1,
+        cands |-> {},
+        refs |-> 0 ] ]
+/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {}] ]
+/\ link = [f1 |-> 1, f2 |-> 1]
+/\ pc = [a |-> "ext", b |-> "m_read"]
+/\ lock = "none"
+/\ man = 0
+/\ crashes = 0
+/\ restarts = [a |-> 0, b |-> 0]
+/\ verrec = 1
+/\ opt = 1
+/\ ledger = [f1 |-> 1, f2 |-> 1]
+/\ keg = << [ ex |-> TRUE,
+     marker |-> FALSE,
+     receipt |-> TRUE,
+     reloc |-> TRUE,
+     files |-> {"f1", "f2"} ],
+   [ ex |-> FALSE,
+     marker |-> FALSE,
+     receipt |-> FALSE,
+     reloc |-> FALSE,
+     files |-> {} ] >>
+
+State 8: <Ext line 175, col 5 to line 184, col 54 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -304,11 +411,11 @@ State 6: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -321,9 +428,9 @@ State 6: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {"f1"}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "ext", b |-> "start"]
+/\ pc = [a |-> "ext", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -340,7 +447,7 @@ State 6: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 7: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
+State 9: <Ext line 175, col 5 to line 184, col 54 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -358,11 +465,11 @@ State 7: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -375,9 +482,9 @@ State 7: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {"f1", "f2"}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "ext", b |-> "start"]
+/\ pc = [a |-> "ext", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -394,7 +501,7 @@ State 7: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 8: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
+State 10: <Ext line 175, col 5 to line 184, col 54 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -412,11 +519,11 @@ State 8: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -429,9 +536,9 @@ State 8: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {"f1", "f2"}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p5", b |-> "start"]
+/\ pc = [a |-> "p5", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -448,7 +555,7 @@ State 8: <Ext line 169, col 5 to line 178, col 54 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 9: <P5 line 182, col 5 to line 184, col 56 of module InstallTxn>
+State 11: <P5 line 188, col 5 to line 190, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -466,11 +573,11 @@ State 9: <P5 line 182, col 5 to line 184, col 56 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -483,9 +590,9 @@ State 9: <P5 line 182, col 5 to line 184, col 56 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> TRUE, marker |-> FALSE, files |-> {"f1", "f2"}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p7", b |-> "start"]
+/\ pc = [a |-> "p7", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -502,7 +609,7 @@ State 9: <P5 line 182, col 5 to line 184, col 56 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 10: <P7 line 189, col 5 to line 195, col 70 of module InstallTxn>
+State 12: <P7 line 195, col 5 to line 201, col 70 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -520,11 +627,11 @@ State 10: <P7 line 189, col 5 to line 195, col 70 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -537,9 +644,9 @@ State 10: <P7 line 189, col 5 to line 195, col 70 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> TRUE, marker |-> TRUE, files |-> {"f1", "f2"}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p8", b |-> "start"]
+/\ pc = [a |-> "p8", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -556,7 +663,7 @@ State 10: <P7 line 189, col 5 to line 195, col 70 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {} ] >>
 
-State 11: <P8 line 199, col 5 to line 207, col 53 of module InstallTxn>
+State 13: <P8 line 205, col 5 to line 213, col 53 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -574,11 +681,11 @@ State 11: <P8 line 199, col 5 to line 207, col 53 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -591,9 +698,9 @@ State 11: <P8 line 199, col 5 to line 207, col 53 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p9", b |-> "start"]
+/\ pc = [a |-> "p9", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -610,7 +717,7 @@ State 11: <P8 line 199, col 5 to line 207, col 53 of module InstallTxn>
      reloc |-> FALSE,
      files |-> {"f1", "f2"} ] >>
 
-State 12: <P9 line 212, col 5 to line 216, col 54 of module InstallTxn>
+State 14: <P9 line 218, col 5 to line 222, col 54 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -628,11 +735,11 @@ State 12: <P9 line 212, col 5 to line 216, col 54 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -645,9 +752,9 @@ State 12: <P9 line 212, col 5 to line 216, col 54 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p11a", b |-> "start"]
+/\ pc = [a |-> "p11a", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -664,7 +771,7 @@ State 12: <P9 line 212, col 5 to line 216, col 54 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 13: <P11a line 221, col 5 to line 224, col 70 of module InstallTxn>
+State 15: <P11a line 227, col 5 to line 230, col 70 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -682,11 +789,11 @@ State 13: <P11a line 221, col 5 to line 224, col 70 of module InstallTxn>
         refs |-> 0 ],
   b |->
       [ ret |-> "none",
-        mret |-> "none",
+        mret |-> "un_opt",
         rmV |-> 1,
         kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -699,9 +806,9 @@ State 13: <P11a line 221, col 5 to line 224, col 70 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p11b", b |-> "start"]
+/\ pc = [a |-> "p11b", b |-> "m_read"]
 /\ lock = "none"
-/\ man = 1
+/\ man = 0
 /\ crashes = 0
 /\ restarts = [a |-> 0, b |-> 0]
 /\ verrec = 1
@@ -718,169 +825,7 @@ State 13: <P11a line 221, col 5 to line 224, col 70 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 14: <P11b line 227, col 5 to line 231, col 54 of module InstallTxn>
-/\ lv = [ a |->
-      [ ret |-> "none",
-        mret |-> "none",
-        rmV |-> 1,
-        kegExisted |-> FALSE,
-        optBefore |-> 1,
-        poured |-> TRUE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 3,
-        cands |-> {},
-        refs |-> 0 ],
-  b |->
-      [ ret |-> "none",
-        mret |-> "none",
-        rmV |-> 1,
-        kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 1,
-        cands |-> {},
-        refs |-> 0 ] ]
-/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
-/\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "p13", b |-> "start"]
-/\ lock = "none"
-/\ man = 1
-/\ crashes = 0
-/\ restarts = [a |-> 0, b |-> 0]
-/\ verrec = 1
-/\ opt = 1
-/\ ledger = [f1 |-> 1, f2 |-> 1]
-/\ keg = << [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ],
-   [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ] >>
-
-State 15: <P13 line 235, col 5 to line 238, col 98 of module InstallTxn>
-/\ lv = [ a |->
-      [ ret |-> "none",
-        mret |-> "none",
-        rmV |-> 1,
-        kegExisted |-> FALSE,
-        optBefore |-> 1,
-        poured |-> TRUE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 3,
-        cands |-> {},
-        refs |-> 0 ],
-  b |->
-      [ ret |-> "none",
-        mret |-> "none",
-        rmV |-> 1,
-        kegExisted |-> FALSE,
-        optBefore |-> 0,
-        poured |-> FALSE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 1,
-        cands |-> {},
-        refs |-> 0 ] ]
-/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
-/\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "man", b |-> "start"]
-/\ lock = "none"
-/\ man = 1
-/\ crashes = 0
-/\ restarts = [a |-> 0, b |-> 0]
-/\ verrec = 1
-/\ opt = 2
-/\ ledger = [f1 |-> 1, f2 |-> 1]
-/\ keg = << [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ],
-   [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ] >>
-
-State 16: <Start line 123, col 5 to line 129, col 56 of module InstallTxn>
-/\ lv = [ a |->
-      [ ret |-> "none",
-        mret |-> "none",
-        rmV |-> 1,
-        kegExisted |-> FALSE,
-        optBefore |-> 1,
-        poured |-> TRUE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 3,
-        cands |-> {},
-        refs |-> 0 ],
-  b |->
-      [ ret |-> "none",
-        mret |-> "none",
-        rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 1,
-        cands |-> {},
-        refs |-> 0 ] ]
-/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
-/\ link = [f1 |-> 1, f2 |-> 1]
-/\ pc = [a |-> "man", b |-> "un_man"]
-/\ lock = "none"
-/\ man = 1
-/\ crashes = 0
-/\ restarts = [a |-> 0, b |-> 0]
-/\ verrec = 1
-/\ opt = 2
-/\ ledger = [f1 |-> 1, f2 |-> 1]
-/\ keg = << [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ],
-   [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ] >>
-
-State 17: <UnMan line 399, col 5 to line 403, col 82 of module InstallTxn>
+State 16: <P11b line 233, col 5 to line 237, col 54 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -900,9 +845,63 @@ State 17: <UnMan line 399, col 5 to line 403, col 82 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 1,
+        cands |-> {},
+        refs |-> 0 ] ]
+/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
+/\ link = [f1 |-> 1, f2 |-> 1]
+/\ pc = [a |-> "p13", b |-> "m_read"]
+/\ lock = "none"
+/\ man = 0
+/\ crashes = 0
+/\ restarts = [a |-> 0, b |-> 0]
+/\ verrec = 1
+/\ opt = 1
+/\ ledger = [f1 |-> 1, f2 |-> 1]
+/\ keg = << [ ex |-> TRUE,
+     marker |-> FALSE,
+     receipt |-> TRUE,
+     reloc |-> TRUE,
+     files |-> {"f1", "f2"} ],
+   [ ex |-> TRUE,
+     marker |-> FALSE,
+     receipt |-> TRUE,
+     reloc |-> TRUE,
+     files |-> {"f1", "f2"} ] >>
+
+State 17: <P13 line 241, col 5 to line 244, col 98 of module InstallTxn>
+/\ lv = [ a |->
+      [ ret |-> "none",
+        mret |-> "none",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 3,
+        cands |-> {},
+        refs |-> 0 ],
+  b |->
+      [ ret |-> "none",
+        mret |-> "un_opt",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -934,7 +933,7 @@ State 17: <UnMan line 399, col 5 to line 403, col 82 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 18: <MRead line 285, col 5 to line 288, col 56 of module InstallTxn>
+State 18: <MRead line 291, col 5 to line 294, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "none",
@@ -954,9 +953,9 @@ State 18: <MRead line 285, col 5 to line 288, col 56 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -988,7 +987,7 @@ State 18: <MRead line 285, col 5 to line 288, col 56 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 19: <Man line 256, col 5 to line 261, col 82 of module InstallTxn>
+State 19: <Man line 262, col 5 to line 267, col 82 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1008,9 +1007,9 @@ State 19: <Man line 256, col 5 to line 261, col 82 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1042,7 +1041,7 @@ State 19: <Man line 256, col 5 to line 261, col 82 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 20: <MRead line 285, col 5 to line 288, col 56 of module InstallTxn>
+State 20: <MRead line 291, col 5 to line 294, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1062,9 +1061,9 @@ State 20: <MRead line 285, col 5 to line 288, col 56 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1096,7 +1095,7 @@ State 20: <MRead line 285, col 5 to line 288, col 56 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 21: <MCur line 292, col 5 to line 300, col 56 of module InstallTxn>
+State 21: <MCur line 298, col 5 to line 306, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1116,9 +1115,9 @@ State 21: <MCur line 292, col 5 to line 300, col 56 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1150,7 +1149,7 @@ State 21: <MCur line 292, col 5 to line 300, col 56 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 22: <MUnl0 line 305, col 5 to line 308, col 56 of module InstallTxn>
+State 22: <MUnl0 line 311, col 5 to line 314, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1170,9 +1169,9 @@ State 22: <MUnl0 line 305, col 5 to line 308, col 56 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1204,7 +1203,7 @@ State 22: <MUnl0 line 305, col 5 to line 308, col 56 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 23: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
+State 23: <MUnl line 317, col 5 to line 325, col 81 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1224,9 +1223,9 @@ State 23: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1258,7 +1257,7 @@ State 23: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 24: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
+State 24: <MUnl line 317, col 5 to line 325, col 81 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1278,9 +1277,9 @@ State 24: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1312,7 +1311,7 @@ State 24: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 25: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
+State 25: <MUnl line 317, col 5 to line 325, col 81 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1332,9 +1331,9 @@ State 25: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1366,7 +1365,7 @@ State 25: <MUnl line 311, col 5 to line 319, col 81 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 26: <MUnlL line 322, col 5 to line 325, col 95 of module InstallTxn>
+State 26: <MUnlL line 328, col 5 to line 331, col 95 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1386,9 +1385,9 @@ State 26: <MUnlL line 322, col 5 to line 325, col 95 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1420,7 +1419,7 @@ State 26: <MUnlL line 322, col 5 to line 325, col 95 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 27: <MUnlV line 328, col 5 to line 331, col 95 of module InstallTxn>
+State 27: <MUnlV line 334, col 5 to line 337, col 95 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1440,9 +1439,9 @@ State 27: <MUnlV line 328, col 5 to line 331, col 95 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1474,7 +1473,61 @@ State 27: <MUnlV line 328, col 5 to line 331, col 95 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 28: <MPlan line 337, col 5 to line 344, col 56 of module InstallTxn>
+State 28: <MCur line 298, col 5 to line 306, col 56 of module InstallTxn>
+/\ lv = [ a |->
+      [ ret |-> "none",
+        mret |-> "done",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
+        snap |-> 2,
+        cur |-> 1,
+        L0 |-> [f1 |-> 1, f2 |-> 1],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 3,
+        cands |-> {},
+        refs |-> 0 ],
+  b |->
+      [ ret |-> "none",
+        mret |-> "un_opt",
+        rmV |-> 1,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
+        snap |-> 0,
+        cur |-> 0,
+        L0 |-> [f1 |-> 0, f2 |-> 0],
+        newL |-> [f1 |-> 0, f2 |-> 0],
+        plan |-> [f1 |-> "none", f2 |-> "none"],
+        i |-> 1,
+        cands |-> {},
+        refs |-> 0 ] ]
+/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
+  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
+/\ link = [f1 |-> 0, f2 |-> 0]
+/\ pc = [a |-> "m_plan", b |-> "m_end"]
+/\ lock = "none"
+/\ man = 2
+/\ crashes = 0
+/\ restarts = [a |-> 0, b |-> 0]
+/\ verrec = 0
+/\ opt = 2
+/\ ledger = [f1 |-> 0, f2 |-> 0]
+/\ keg = << [ ex |-> TRUE,
+     marker |-> FALSE,
+     receipt |-> TRUE,
+     reloc |-> TRUE,
+     files |-> {"f1", "f2"} ],
+   [ ex |-> TRUE,
+     marker |-> FALSE,
+     receipt |-> TRUE,
+     reloc |-> TRUE,
+     files |-> {"f1", "f2"} ] >>
+
+State 29: <MPlan line 343, col 5 to line 350, col 56 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1494,9 +1547,9 @@ State 28: <MPlan line 337, col 5 to line 344, col 56 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1509,7 +1562,7 @@ State 28: <MPlan line 337, col 5 to line 344, col 56 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 0, f2 |-> 0]
-/\ pc = [a |-> "m_link", b |-> "m_cur"]
+/\ pc = [a |-> "m_link", b |-> "m_end"]
 /\ lock = "none"
 /\ man = 2
 /\ crashes = 0
@@ -1528,7 +1581,7 @@ State 28: <MPlan line 337, col 5 to line 344, col 56 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 29: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
+State 30: <MLink line 355, col 5 to line 372, col 81 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1548,9 +1601,9 @@ State 29: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1563,7 +1616,7 @@ State 29: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 2, f2 |-> 0]
-/\ pc = [a |-> "m_link", b |-> "m_cur"]
+/\ pc = [a |-> "m_link", b |-> "m_end"]
 /\ lock = "none"
 /\ man = 2
 /\ crashes = 0
@@ -1582,7 +1635,7 @@ State 29: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 30: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
+State 31: <MLink line 355, col 5 to line 372, col 81 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1602,9 +1655,9 @@ State 30: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1617,7 +1670,7 @@ State 30: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 2, f2 |-> 2]
-/\ pc = [a |-> "m_link", b |-> "m_cur"]
+/\ pc = [a |-> "m_link", b |-> "m_end"]
 /\ lock = "none"
 /\ man = 2
 /\ crashes = 0
@@ -1636,7 +1689,7 @@ State 30: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 31: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
+State 32: <MLink line 355, col 5 to line 372, col 81 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1656,63 +1709,9 @@ State 31: <MLink line 349, col 5 to line 366, col 81 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
-        snap |-> 0,
-        cur |-> 0,
-        L0 |-> [f1 |-> 0, f2 |-> 0],
-        newL |-> [f1 |-> 0, f2 |-> 0],
-        plan |-> [f1 |-> "none", f2 |-> "none"],
-        i |-> 1,
-        cands |-> {},
-        refs |-> 0 ] ]
-/\ tmp = [ a |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
-  shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
-/\ link = [f1 |-> 2, f2 |-> 2]
-/\ pc = [a |-> "m_wl", b |-> "m_cur"]
-/\ lock = "none"
-/\ man = 2
-/\ crashes = 0
-/\ restarts = [a |-> 0, b |-> 0]
-/\ verrec = 0
-/\ opt = 2
-/\ ledger = [f1 |-> 0, f2 |-> 0]
-/\ keg = << [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ],
-   [ ex |-> TRUE,
-     marker |-> FALSE,
-     receipt |-> TRUE,
-     reloc |-> TRUE,
-     files |-> {"f1", "f2"} ] >>
-
-State 32: <MCur line 292, col 5 to line 300, col 56 of module InstallTxn>
-/\ lv = [ a |->
-      [ ret |-> "none",
-        mret |-> "done",
-        rmV |-> 1,
         kegExisted |-> FALSE,
         optBefore |-> 1,
         poured |-> TRUE,
-        snap |-> 2,
-        cur |-> 1,
-        L0 |-> [f1 |-> 1, f2 |-> 1],
-        newL |-> [f1 |-> 2, f2 |-> 2],
-        plan |-> [f1 |-> "link", f2 |-> "link"],
-        i |-> 3,
-        cands |-> {},
-        refs |-> 0 ],
-  b |->
-      [ ret |-> "none",
-        mret |-> "un_opt",
-        rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1744,7 +1743,7 @@ State 32: <MCur line 292, col 5 to line 300, col 56 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 33: <MWl line 369, col 5 to line 372, col 95 of module InstallTxn>
+State 33: <MWl line 375, col 5 to line 378, col 95 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1764,9 +1763,9 @@ State 33: <MWl line 369, col 5 to line 372, col 95 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1798,7 +1797,7 @@ State 33: <MWl line 369, col 5 to line 372, col 95 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 34: <MOpt line 377, col 5 to line 381, col 98 of module InstallTxn>
+State 34: <MOpt line 383, col 5 to line 387, col 98 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1818,9 +1817,9 @@ State 34: <MOpt line 377, col 5 to line 381, col 98 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1852,7 +1851,7 @@ State 34: <MOpt line 377, col 5 to line 381, col 98 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 35: <MVer line 385, col 5 to line 388, col 95 of module InstallTxn>
+State 35: <MVer line 391, col 5 to line 394, col 95 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1872,9 +1871,9 @@ State 35: <MVer line 385, col 5 to line 388, col 95 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1906,7 +1905,7 @@ State 35: <MVer line 385, col 5 to line 388, col 95 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 36: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
+State 36: <MEnd line 397, col 5 to line 399, col 72 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1926,9 +1925,9 @@ State 36: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1941,7 +1940,7 @@ State 36: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 2, f2 |-> 2]
-/\ pc = [a |-> "done", b |-> "m_end"]
+/\ pc = [a |-> "m_end", b |-> "un_opt"]
 /\ lock = "none"
 /\ man = 2
 /\ crashes = 0
@@ -1960,7 +1959,7 @@ State 36: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 37: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
+State 37: <UnOpt line 416, col 5 to line 420, col 98 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -1980,9 +1979,9 @@ State 37: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -1995,7 +1994,7 @@ State 37: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
   b |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}],
   shared |-> [ex |-> FALSE, marker |-> FALSE, files |-> {}] ]
 /\ link = [f1 |-> 2, f2 |-> 2]
-/\ pc = [a |-> "done", b |-> "un_opt"]
+/\ pc = [a |-> "m_end", b |-> "done"]
 /\ lock = "none"
 /\ man = 2
 /\ crashes = 0
@@ -2014,7 +2013,7 @@ State 37: <MEnd line 391, col 5 to line 393, col 72 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-State 38: <UnOpt line 407, col 5 to line 411, col 98 of module InstallTxn>
+State 38: <MEnd line 397, col 5 to line 399, col 72 of module InstallTxn>
 /\ lv = [ a |->
       [ ret |-> "none",
         mret |-> "done",
@@ -2034,9 +2033,9 @@ State 38: <UnOpt line 407, col 5 to line 411, col 98 of module InstallTxn>
       [ ret |-> "none",
         mret |-> "un_opt",
         rmV |-> 1,
-        kegExisted |-> TRUE,
-        optBefore |-> 2,
-        poured |-> FALSE,
+        kegExisted |-> FALSE,
+        optBefore |-> 1,
+        poured |-> TRUE,
         snap |-> 0,
         cur |-> 0,
         L0 |-> [f1 |-> 0, f2 |-> 0],
@@ -2068,7 +2067,7 @@ State 38: <UnOpt line 407, col 5 to line 411, col 98 of module InstallTxn>
      reloc |-> TRUE,
      files |-> {"f1", "f2"} ] >>
 
-9332 states generated, 5775 distinct states found, 846 states left on queue.
+9289 states generated, 5754 distinct states found, 857 states left on queue.
 The depth of the complete state graph search is 38.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 23s at (2026-11-23 11:51:49)
+Finished in 04s at (2026-11-23 12:32:41)

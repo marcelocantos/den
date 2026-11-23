@@ -1,5 +1,5 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 29 and seed 4238679327363471691 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 23477] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 30 and seed -5717836927538402481 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 85404] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/InstallTxn.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
@@ -10,9 +10,9 @@ Semantic processing of module Sequences
 Semantic processing of module FiniteSets
 Semantic processing of module TLC
 Semantic processing of module InstallTxn
-Starting... (2026-11-23 11:54:05)
+Starting... (2026-11-23 12:34:06)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 11:54:10.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:34:08.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
@@ -20,4 +20,4 @@ Model checking completed. No error has been found.
 200 states generated, 147 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 40.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 12s at (2026-11-23 11:54:11)
+Finished in 03s at (2026-11-23 12:34:08)

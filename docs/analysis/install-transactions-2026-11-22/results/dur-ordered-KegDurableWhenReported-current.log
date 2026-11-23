@@ -1,5 +1,5 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 5 and seed 4565254626507403920 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 55139] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 88 and seed -393004291825879896 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 30920] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/Durability.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
@@ -8,9 +8,9 @@ Semantic processing of module Naturals
 Semantic processing of module Sequences
 Semantic processing of module FiniteSets
 Semantic processing of module Durability
-Starting... (2026-11-23 11:57:48)
+Starting... (2026-11-23 12:35:31)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 11:57:56.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:35:32.
 Error: Invariant KegDurableWhenReported is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -83,7 +83,7 @@ State 5: <PowerLoss line 107, col 14 to line 108, col 117 of module Durability>
 /\ volKeg = [k1 |-> "full", k2 |-> "full"]
 /\ durBind = "old"
 
-216 states generated, 122 distinct states found, 66 states left on queue.
+236 states generated, 130 distinct states found, 70 states left on queue.
 The depth of the complete state graph search is 6.
 The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 5 and the 95th percentile is 5).
-Finished in 19s at (2026-11-23 11:57:56)
+Finished in 02s at (2026-11-23 12:35:32)

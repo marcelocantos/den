@@ -1,5 +1,5 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 10 and seed -8169841406572214082 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 62401] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 118 and seed 4541707083037032030 with 2 workers on 16 cores with 1963MB heap and 64MB offheap memory [pid: 55718] (Mac OS X 27.2.1 aarch64, Oracle Corporation 24.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
 Parsing file /Users/marcelo/.t3/worktrees/den/filler-analysis-2026-11-22f0d0efd4b95d32/docs/analysis/install-transactions-2026-11-22/InstallTxn.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/Naturals.tla
 Parsing file /private/var/folders/fn/8ffdcmbd13lfwzsm2h93xrx00000gn/T/FiniteSets.tla
@@ -10,14 +10,14 @@ Semantic processing of module Sequences
 Semantic processing of module FiniteSets
 Semantic processing of module TLC
 Semantic processing of module InstallTxn
-Starting... (2026-11-23 11:52:15)
+Starting... (2026-11-23 12:33:11)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-23 11:52:16.
+Finished computing initial states: 1 distinct state generated at 2026-11-23 12:33:12.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
-  calculated (optimistic):  val = 2.7E-14
-1472 states generated, 938 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 53.
+  calculated (optimistic):  val = 2.5E-14
+1412 states generated, 898 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 51.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 04s at (2026-11-23 11:52:17)
+Finished in 03s at (2026-11-23 12:33:13)

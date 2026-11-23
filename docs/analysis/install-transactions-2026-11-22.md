@@ -30,8 +30,8 @@ binary. It is not atomic with the trust replica and tag record (I15), and
 nothing in den survives a power cut by design (D13, 🎯T104).
 
 **Two concurrent den commands: yes, they corrupt it.** Reproduced on the
-real code, each with both commands reporting success or one failing
-cleanly: `den cleanup` deletes the keg a running upgrade just poured (D3);
+real code, and in every case at least one command reported success over
+the damage: `den cleanup` deletes the keg a running upgrade just poured (D3);
 two upgrades of one formula (the daemon and the user) delete each other's
 kegs (D4, 🎯T103, wider than recorded); an upgrade undoes a finished
 uninstall (D5); a concurrent materialise reverts an upgrade's links (D6);
@@ -310,7 +310,7 @@ replace and one keg commit, with write-back free to persist pieces of data
 and directory changes at any time, and a power loss at any instant.
 `CaskSwap`: one app upgraded, up to two crashes and two reruns.
 
-All runs are exhaustive for their bound; the largest explores about 25,000
+All runs are exhaustive for their bound; the largest explores about 12,600
 distinct states and every run takes seconds.
 
 ### 4.2 Counterexamples, mapped to code
@@ -327,11 +327,18 @@ design's answer is that the next den command finishes it (`Recovers`).
 
 **`txn-crash-upgrade-orphan-current`** (`NoOrphanLink`, one crash, one
 rerun): the crash comes in M3 after the first `symlink`
-(`prefix_link.cpp:355`) and before `write_ledger` (`:366`). The rerun reads
-no version record, plans the existing link as "already linked to this exact
-file" (`:198-199`), links the rest, and writes a ledger without the first
-link. That link is never removed by `den uninstall` (M7 removes ledger
-entries only).
+(`prefix_link.cpp:355`) and before `write_ledger` (`:366`); the rerun of
+`den upgrade` does nothing (D1), so the link is in the prefix and in no
+ledger. If any later command materialises instead (R7 on the real code),
+that pass reads no version record, plans the existing link as "already
+linked to this exact file" (`:198-199`), links the rest, and writes a ledger
+without the first link. Either way that link is never removed by
+`den uninstall` (M7 removes ledger entries only).
+
+**`txn-crash-upgrade-rerun-current`** (`Recovers`, one crash): the crash
+comes after T3; the rerun of `den upgrade` finds the manifest at 2.0 and
+stops (`install.cpp:398-430`). The harness's 13 broken rerun points are this
+trace.
 
 **`txn-crash-upgrade-falsekeg-current`**: crash after P8 (`homebrew_provider.cpp:279`)
 leaves `Cellar/hello/2.0` with the marker, not relocated. The rerun's P0
@@ -396,6 +403,11 @@ completes, B reaches `hello`, reads the version record (2.0,
 `environment.cpp:382`), sees a change, unlinks 2.0 and links 1.0. The
 manifest says 2.0, the prefix serves 1.0.
 
+**`txn-crash-uninstall-recovers-current`**: the crash comes after M7 and
+before U4; the rerun finds nothing to remove from the manifest, so it does
+not call `release_prefix_opt_link` (`install.cpp:350-363`), and `opt/hello`
+keeps pointing at the uninstalled keg.
+
 **`txn-upgrade-uninstall-current`**: A (an upgrade, typically the daemon's
 pass, whose pending list predates the uninstall) has planned and poured;
 B uninstalls `hello` (U1-U4); A's T3 writes `bucket[hello] = 2.0`
@@ -429,7 +441,56 @@ and its files are empty.
 
 ### 4.3 TLC results
 
-Pending: final batch after the model fixes.
+Final batch (Pueue task 1652, after the model corrections described below):
+60 runs, every outcome as expected. `violated` on the current code is a
+counterexample mapped in 4.2; `holds` is exhaustive to the bound in 4.1.
+
+| Run (`results/<run>.log`) | Property | Current code | Fixed design | Distinct states (current / fixed) |
+|---|---|---|---|---|
+| `txn-crash-upgrade-atomic` | `Atomic` | violated | violated | 29 / 29 |
+| `txn-crash-upgrade-recovers` | `Recovers`, `NoOrphanLink` | violated | holds | 259 / 898 |
+| `txn-crash-upgrade-orphan` | `NoOrphanLink` | violated | holds | 183 / 335 |
+| `txn-upgrade-mat-revert` | `LinksMatchManifest` | violated | holds | 9136 / 165 |
+| `txn-crash-upgrade-falsekeg` | `NoFalseKeg` | violated | holds | 128 / 898 |
+| `txn-crash-linkfail-recovers` | `Recovers` | violated | holds | 172 / 98 |
+| `txn-crash-uninstall-recovers` | `Recovers`, `NoOrphanLink` | violated | holds | 156 / 196 |
+| `txn-crash-upgrade-rerun` | `Recovers` | violated | holds | 125 / 335 |
+| `txn-double-upgrade` | `UpgradeHolds`, `NoOrphanLink` | violated | holds | 5955 / 622 |
+| `txn-double-upgrade-falsekeg` | `NoFalseKeg` | violated | holds | 141 / 622 |
+| `txn-double-upgrade-ptmp` | `UpgradeHolds` | violated | holds | 5172 / 622 |
+| `txn-double-upgrade-crash` | `Recovers`, `NoFalseKeg` | violated | holds | 519 / 12612 |
+| `txn-upgrade-cleanup` | `UpgradeHolds` | violated | holds | 789 / 147 |
+| `txn-upgrade-cleanup-falsekeg` | `NoFalseKeg` | violated | holds | 101 / 147 |
+| `txn-upgrade-mat` | `UpgradeHolds` | violated | holds | 10755 / 165 |
+| `txn-upgrade-uninstall` | `UninstallSticks` | violated | holds | 5754 / 193 |
+| `sup-new-nowrongsignal` | `NoWrongSignal` | violated | holds | 81 / 204 |
+| `sup-new-stoptruth` | `StopTruth` | holds | holds | 260 / 204 |
+| `sup-legacy-nowrongsignal` | `NoWrongSignal` | violated | holds | 96 / 236 |
+| `sup-legacy-stoptruth` | `StopTruth` | holds | holds | 256 / 236 |
+| `dur-reorder-Readable` | `Readable` | violated | holds | 98 / 270 |
+| `dur-reorder-DurableWhenReported` | `DurableWhenReported` | violated | holds | 75 / 270 |
+| `dur-reorder-KegWhole` | `KegWhole` | violated | holds | 159 / 270 |
+| `dur-reorder-KegDurableWhenReported` | `KegDurableWhenReported` | violated | holds | 137 / 270 |
+| `dur-ordered-Readable` | `Readable` | holds | holds | 720 / 270 |
+| `dur-ordered-DurableWhenReported` | `DurableWhenReported` | violated | holds | 68 / 270 |
+| `dur-ordered-KegWhole` | `KegWhole` | holds | holds | 720 / 270 |
+| `dur-ordered-KegDurableWhenReported` | `KegDurableWhenReported` | violated | holds | 130 / 270 |
+| `cask-apppresent` | `AppPresent` | violated | holds | 32 / 98 |
+| `cask-recovers` | `Recovers` | violated | holds | 75 / 98 |
+
+`Atomic` is violated by the fixed design too, as 6.0 says it must be: a
+crash in the middle of a link pass is visible until the next den command.
+
+The model was corrected three times against the code and the harness,
+and each correction is in the commit history: the manifest read and the
+version-record read are separate steps (`environment.cpp:333` and `:382`),
+and the "already linked" branch writes no version record (`:407-411`); a
+rerun of `den upgrade` after the manifest names the target does nothing
+(`install.cpp:398-430`), which the harness showed before the model did;
+`den uninstall` releases `opt/<n>` only for names it removed in that run
+(`install.cpp:350-363`), also found by the harness first. Two property
+scopes were wrong in early batches (`NoOrphanLink` and the cask design's
+recovery point) and were fixed before the final batch.
 
 ### 4.4 Reproductions on the real code
 
@@ -843,6 +904,13 @@ Design, as modelled:
    (`daemon.cpp:954` truncates before the `flock`; `stop_daemon` signals the
    recorded pid, `:1043-1062`) and takes the same fix.
 
+Checked: `sup-new-*-fixed` and `sup-legacy-*-fixed` hold (`NoWrongSignal`
+and `StopTruth`, with up to two pid reuses); the current code violates
+`NoWrongSignal` for new and legacy supervisors. The model treats the
+token match as exact; the residue is the gap between the identity check
+and `kill` on macOS (two system calls) and a start token with
+one-second resolution in legacy runtime state.
+
 ### 6.2 🎯T103: concurrent pours of one keg
 
 Model: `InstallTxn.tla`, scenarios `double_upgrade` (same `DEN_HOME`, shared
@@ -877,6 +945,13 @@ by ownership), with private staging and the no-replace publish for bottle
 pours. The model checks the lock variant; the publish variant only removes
 states (no keg is ever visible with its marker), so it cannot add a
 counterexample the lock variant does not have.
+
+Checked: every `txn-*-fixed` run holds except `Atomic` (by design), in
+particular `txn-double-upgrade-fixed`, `-ptmp-fixed`, `-crash-fixed`
+(`UpgradeHolds`, `Recovers`, `NoFalseKeg` with two upgrades of one keg and a
+crash), `txn-upgrade-cleanup-fixed`, `txn-upgrade-uninstall-fixed` and
+`txn-upgrade-mat-fixed`. The same runs fail on the current code, and R4 and
+R5 show two of the paths on the real code.
 
 ### 6.3 🎯T104: what survives power loss
 
@@ -943,6 +1018,12 @@ target):
   the archive cache until `den cleanup`). `store.durable_pours = true` pays
   the per-file `fsync` instead. The model checks the durable variant; the
   boot-session check is not modelled.
+
+Checked: `dur-*-fixed` hold (`Readable`, `DurableWhenReported`, `KegWhole`,
+`KegDurableWhenReported`) with and without rename-before-data write-back;
+on the current code `Readable` and `KegWhole` fail when write-back may
+reorder, and both "reported" properties fail even when it may not (a
+reported update whose directory entry was never synced can vanish).
 
 What needs platform verification before the promise is made: that APFS
 orders a synced file's data before a later rename on the same volume, that
