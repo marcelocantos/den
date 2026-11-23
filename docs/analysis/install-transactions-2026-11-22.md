@@ -398,7 +398,80 @@ Pending: final batch after the model fixes.
 
 ### 4.4 Reproductions on the real code
 
-Pending: the crash sweep and race runs.
+`harness/` builds a driver (`txn_driver.cpp`) against the same `den_lib` as
+`den` (compile and link lines taken from ninja, `run_harness.py`) and runs
+den's own `install_packages`, `upgrade_packages`, `uninstall_packages`,
+`cleanup_kegs`, `materialise`, `install_cask` and `set_setting` in a scratch
+root (under `scratch-root`) with a private prefix, `file://`-free cached
+bottles of a three-file formula `hello` 1.0 and 2.0 (Portable, with
+`@@HOMEBREW_PREFIX@@` in every file, so relocation runs), and a zipped fake
+`Demo.app` 1.0 and 2.0. `crashinj.c`, loaded with `DYLD_INSERT_LIBRARIES`,
+numbers every file-system mutation under the scratch root (open with
+`O_CREAT`/`O_TRUNC`, `fopen` for writing, `mkdir`, `rmdir`, `unlink`,
+`rename`, `symlink`, their `*at` forms, `renamex_np`, `clonefile`, `chmod`,
+`truncate`) and either `_exit(137)`s before mutation *k* (a `kill -9` at
+that instant), or parks the process there until told to go on.
+
+**Crash sweep** (`sweep.py`, `results-harness/sweep-*.tsv`): each command is
+killed before each of its mutations in turn, on a fresh copy of the same
+tree; the state is classified; the same command is run again; the state is
+classified again. `v1`/`v2`/`none` mean `Consistent` as in 4.1; `FALSE_KEG`
+means a keg `is_installed` accepts is not whole.
+
+| Command | Mutations | After the crash | After running the same command again |
+|---|---|---|---|
+| `den upgrade hello` (1.0 → 2.0) | 45 | v1 27, v2 2, MIXED 16 | v2 32, **MIXED 13** (k = 31-43: every crash inside materialise) |
+| the same, second crash inside the rerun's P0 `remove_all` (104 runs from the 11 first crashes that leave an unfinished keg) | | | v2 58, **MIXED FALSE_KEG 46** |
+| `den uninstall hello` | 10 | v1 3, MIXED 7 | none 3, **MIXED 7** (`opt/hello` left on the 1.0 keg) |
+| `den cleanup` (after the upgrade) | 11 | v2 4, **v2 FALSE_KEG 7** | v2 7, **v2 FALSE_KEG 4** (receipt deleted before the files: kept as foreign for good) |
+| cask `Demo` 1.0 → 2.0 (`install_cask`) | 48 | v1 24, v2 8, MIXED 16 (1 with **no `Demo.app`**) | v2 32, **MIXED 16** (15 with whole app copies left in hidden swap directories) |
+
+What the rows show, in the code's terms:
+
+- `den upgrade` writes the manifest (T3) before it materialises (T4). A
+  rerun compares the manifest with the index, finds nothing outdated and
+  returns without materialising (`install.cpp:398-430`), so a crash at any of
+  the 13 mutations of the link pass is never repaired by the command the
+  user would run again. At k = 37-40 `hello` is missing from
+  `<prefix>/bin`; at k = 31-36 the prefix serves 1.0 while the manifest says
+  2.0. The daemon is no better: its pending list comes from the same
+  comparison.
+- A crash after P8 leaves an unfinished keg; the rerun's P0 `remove_all`
+  deletes `bin/hello-extra`, `bin/hello`, `bin`, then `.den-pour-incomplete`
+  (readdir order), and a second crash after that leaves `Cellar/hello/2.0`
+  with no marker and 0 or 1 of its 3 files. The third run's P1 accepts it,
+  records 2.0, links nothing, and exits 0.
+- `den cleanup`'s `remove_all` of keg 1.0 deletes the files, then
+  `DEN_RECEIPT.json`, then the rest. A crash after the receipt leaves a
+  marker-less, receipt-less, part-empty `Cellar/hello/1.0` that
+  `is_installed` accepts and that every later cleanup counts as not den's
+  (`kept_unowned`), so it is never removed and a later `den use hello 1.0`
+  would link it.
+- The cask sweep finds the window between the two renames (`Demo.app`
+  absent), and every crash from the rollback `mkdtemp` (`cask.cpp:1118`) to
+  the end of the commit leaves the previous run's `.den-staging-*` and
+  `.den-rollback-*` directories in the appdir, most holding a whole copy of
+  an app version, which no later run finds.
+
+**Races** (`races.py`, `results-harness/races.txt`): process A is parked at
+a named point, B runs to the end, A continues.
+
+| Case | A parked | B | Result (expected) |
+|---|---|---|---|
+| R1 | `den upgrade` before its manifest rename | `den cleanup` | A exits 0 ("1 package(s) upgraded", "0 symlinks"); keg 2.0 deleted by B; manifest 2.0, links and opt 1.0 (v2) |
+| R2 | `materialise` after reading the manifests (first open of `prefix-linked/hello`) | `den upgrade` | manifest 2.0, links 1.0, `opt` 2.0 (v2) |
+| R3 | `den upgrade` at its first mutation | `den uninstall` ("Removed 'hello'") | `hello` back at 2.0, linked (none) |
+| R4 | `den upgrade` just before P7 | `den upgrade` (exits 0) | A fails "cannot mark unfinished pour", its `undo_pour` deletes B's keg and puts `opt` back to 1.0; links dangle (v2) |
+| R5 | `den upgrade` at its first mutation, killed at its P8 rename | `den upgrade` (exits 0) | A's P5 deleted B's finished, linked keg; keg 2.0 absent, links dangle (v2) |
+| R6 | `den config set daemon.auto_upgrade true` after reading `config.json` | `den config set trust.unattended refuse` | both exit 0; `trust.unattended` is gone (refuse) |
+| R7 | (crash) `den upgrade` after the first `symlink` of M3; then `materialise`; then `den uninstall hello` | | `<prefix>/bin/hello` still links to the 2.0 keg; the ledger never had it (none) |
+| R8 | (crash) `den uninstall` after its manifest write; then `den uninstall` again | | `opt/hello` still points at the 1.0 keg (none) |
+
+R7 and R8 were first run by hand in the same scratch root and then added to
+`races.py`; section 9 says whether the committed rerun has finished.
+
+Probes (`lockprobe.c`, `syncprobe.c`, `results-probes.txt`): the lock and
+sync facts quoted in 6.1 and 6.3.
 
 ## 5. Confirmed defects
 

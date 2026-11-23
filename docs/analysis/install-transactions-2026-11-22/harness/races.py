@@ -154,6 +154,30 @@ def main():
     case("R6 two `den config set` at once", "trust.unattended = refuse and daemon.auto_upgrade = true",
          *res, "trust.unattended -> rc=%d %s" % (got.returncode, (got.stdout + got.stderr).strip()))
 
+    # R7: a crash after the first symlink of the link pass, then any command
+    # that materialises, then `den uninstall`: the first link survives.
+    restore(base, root)
+    crash = subprocess.run([str(driver), str(root), "upgrade"], capture_output=True, text=True,
+                           env=env_for(dylib, root, {"CRASH_MATCH": f"symlink {root}/prefix/bin/hello-extra"}))
+    mat = subprocess.run([str(driver), str(root), "materialise"], capture_output=True, text=True)
+    after_mat = state(driver, root)
+    un = subprocess.run([str(driver), str(root), "uninstall"], capture_output=True, text=True)
+    case("R7 crash in the link pass, materialise, uninstall", "STATE none",
+         crash.returncode, "after the materialise:\n" + after_mat, un.returncode,
+         un.stdout + un.stderr, state(driver, root))
+
+    # R8: a crash in `den uninstall` after its manifest write, then the same
+    # uninstall again: opt/<n> is never released.
+    restore(base, root)
+    k = index_of(numbered(driver, dylib, root, base, ["uninstall"], work / "ops-uninstall.log"),
+                 "unlink", "prefix/bin/hello-extra")
+    restore(base, root)
+    crash = subprocess.run([str(driver), str(root), "uninstall"], capture_output=True, text=True,
+                           env=env_for(dylib, root, {"CRASH_AT": str(k)}))
+    again = subprocess.run([str(driver), str(root), "uninstall"], capture_output=True, text=True)
+    case("R8 crash in uninstall after the manifest write, uninstall again", "STATE none",
+         crash.returncode, "", again.returncode, again.stdout + again.stderr, state(driver, root))
+
     text = "\n".join(report)
     (out / "races.txt").write_text(text)
     print(text)
