@@ -167,7 +167,10 @@ def main():
                 den("untap-v1", "tap", "--remove", tap)
             tap_source = source_tap(version)
             den(f"tap-{version}", "tap", "add", tap, tap_source)
-            den(f"source-{version}", "install", "--build-from-source", qualified)
+            if version == "1.0.0":
+                den(f"source-{version}", "install", "--build-from-source", qualified)
+            else:
+                den(f"upgrade-{version}", "upgrade", qualified)
             run(f"source-exec-{version}", [prefix / "bin" / package],
                 equals=f"{package} {version}")
             require((prefix / "Cellar" / package / version / "bin" / package).is_file(),
@@ -184,7 +187,7 @@ def main():
         before = manifest.read_bytes()
         executable = (prefix / "bin" / package).resolve()
         before_binary = executable.read_bytes()
-        den("failed-install", "install", "--build-from-source", qualified, failure="SHA256 mismatch")
+        den("failed-upgrade", "upgrade", qualified, failure="SHA256 mismatch")
         require(manifest.read_bytes() == before, "failed install changed the manifest")
         require((prefix / "bin" / package).resolve() == executable
                 and executable.read_bytes() == before_binary,
