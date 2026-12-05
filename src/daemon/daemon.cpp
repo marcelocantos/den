@@ -28,8 +28,8 @@
 
 #include <cerrno>
 #include <csignal>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <fcntl.h>
 #include <fstream>
@@ -565,7 +565,8 @@ OutdatedPlan outdated_plan(const Config& config, const PackageIndex& idx,
                 [&config](const std::string& name, const std::string& version) {
                     if (name.starts_with("cask/"))
                         return 0;
-                    return installed_version_scheme(package_path(config.store, keg_name(name), version));
+                    return installed_version_scheme(
+                        package_path(config.store, keg_name(name), version));
                 },
                 &plan.held, &plan.casks);
             continue;

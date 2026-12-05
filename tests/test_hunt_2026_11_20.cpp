@@ -91,7 +91,8 @@ fs::path write_member(const fs::path& out, const std::string& name, const std::s
     if (sparse)
         archive_entry_sparse_add_entry(ae, body.size() - 1, 1);
     REQUIRE(archive_write_header(a, ae) == ARCHIVE_OK);
-    REQUIRE(archive_write_data(a, body.data(), body.size()) == static_cast<la_ssize_t>(body.size()));
+    REQUIRE(archive_write_data(a, body.data(), body.size()) ==
+            static_cast<la_ssize_t>(body.size()));
     archive_entry_free(ae);
     REQUIRE(archive_write_close(a) == ARCHIVE_OK);
     archive_write_free(a);
@@ -340,10 +341,9 @@ TEST_CASE("accept_refused_install is false when the ledger cannot be replaced") 
     cfg.den_home = tmp.path;
     auto ledger = degraded_installs_path(cfg);
     fs::create_directories(ledger.parent_path());
-    write_bytes(ledger,
-                "{\n  \"schema_version\": 1,\n  \"installs\": {\n    \"hello@1.0\": {\n"
-                "      \"name\": \"hello\",\n      \"version\": \"1.0\",\n"
-                "      \"state\": \"refused\"\n    }\n  }\n}\n");
+    write_bytes(ledger, "{\n  \"schema_version\": 1,\n  \"installs\": {\n    \"hello@1.0\": {\n"
+                        "      \"name\": \"hello\",\n      \"version\": \"1.0\",\n"
+                        "      \"state\": \"refused\"\n    }\n  }\n}\n");
     fs::permissions(ledger, fs::perms::owner_read);
     fs::permissions(ledger.parent_path(), fs::perms::owner_read | fs::perms::owner_exec);
     struct Restore {
@@ -467,11 +467,11 @@ TEST_CASE("run_upgrade_pass defers when lsof cannot be started") {
     if (!std::getenv(fixture_env)) {
         const auto self = current_executable_path();
         REQUIRE(self);
-        const auto res =
-            run_tool({"/usr/bin/sandbox-exec", "-p",
-                      "(version 1) (allow default) (deny process-exec (literal \"/usr/sbin/lsof\"))",
-                      self->string(), "--test-case=run_upgrade_pass defers when lsof cannot be started"},
-                     {{fixture_env, "1"}, {"PATH", "/usr/bin:/bin:/usr/sbin:/sbin"}});
+        const auto res = run_tool(
+            {"/usr/bin/sandbox-exec", "-p",
+             "(version 1) (allow default) (deny process-exec (literal \"/usr/sbin/lsof\"))",
+             self->string(), "--test-case=run_upgrade_pass defers when lsof cannot be started"},
+            {{fixture_env, "1"}, {"PATH", "/usr/bin:/bin:/usr/sbin:/sbin"}});
         CHECK_MESSAGE(res.exit_code == 0, res.output);
         return;
     }
@@ -607,12 +607,9 @@ TEST_CASE("package and service paths refuse unsafe name components") {
 TEST_CASE("an upgrade pass refuses malformed pending paths and preserves qualified formulae") {
     Tmp tmp("den-hunt-pending-path-");
     DaemonState state;
-    state.pending = {{"..", "1.0", "2.0", 0, 0},
-                     {"nested/name", "1.0", "2.0", 0, 0},
-                     {"bad\nname", "1.0", "2.0", 0, 0},
-                     {"tool", "../1.0", "2.0", 0, 0},
-                     {"tool", "1.0", "../2.0", 0, 0},
-                     {"owner/tap/tool", "1.0", "2.0", 0, 0}};
+    state.pending = {{"..", "1.0", "2.0", 0, 0},        {"nested/name", "1.0", "2.0", 0, 0},
+                     {"bad\nname", "1.0", "2.0", 0, 0}, {"tool", "../1.0", "2.0", 0, 0},
+                     {"tool", "1.0", "../2.0", 0, 0},   {"owner/tap/tool", "1.0", "2.0", 0, 0}};
     std::vector<std::string> calls;
     run_upgrade_pass(tmp.path / "Cellar", tmp.path / "home", state,
                      [&](const PendingUpgrade& pu) { calls.push_back(pu.name); });
@@ -689,9 +686,7 @@ TEST_CASE("write_daemon_state leaves the previous file when the new write is sho
     REQUIRE(child >= 0);
     if (child == 0) {
         ::signal(SIGXFSZ, SIG_IGN);
-        struct rlimit lim {
-            512, 512
-        };
+        struct rlimit lim{512, 512};
         if (::setrlimit(RLIMIT_FSIZE, &lim) != 0)
             ::_exit(2);
         DaemonState bad;

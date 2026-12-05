@@ -685,8 +685,8 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
         // The double fork puts each service in a separate session. Check the
         // child while the supervisor is still present to anchor its identity.
         const pid_t session = ::getsid(static_cast<pid_t>(*sup));
-        if (auto svc = read_pid_file(svc_path); svc && session > 0 &&
-                                              ::getsid(static_cast<pid_t>(*svc)) == session)
+        if (auto svc = read_pid_file(svc_path);
+            svc && session > 0 && ::getsid(static_cast<pid_t>(*svc)) == session)
             ::kill(static_cast<pid_t>(*svc), SIGKILL);
         ::kill(static_cast<pid_t>(*sup), SIGKILL);
     }

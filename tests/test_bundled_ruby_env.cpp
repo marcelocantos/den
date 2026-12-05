@@ -360,8 +360,8 @@ TEST_SUITE("build::bundled_ruby_env") {
         Scratch s(false);
         auto tarball = make_source(s.tmp.path, "rbtool", "1.2");
         write(s.tmp.path / "tap/Formula/rbtool.rb",
-              "class Rbtool < Formula\n  desc \"fixture\"\n  url \"file://" +
-                  tarball.string() + "\"\n  version \"1.2\"\n  sha256 \"" + hash_file(tarball) +
+              "class Rbtool < Formula\n  desc \"fixture\"\n  url \"file://" + tarball.string() +
+                  "\"\n  version \"1.2\"\n  sha256 \"" + hash_file(tarball) +
                   "\"\n  def install\n  end\nend\n");
         s.den("tap add test/rbtap --url " + (s.tmp.path / "tap").string());
         s.den("set build.strict true");

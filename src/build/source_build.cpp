@@ -427,8 +427,8 @@ fs::path build_from_source(const Config& config, const PackageIndex& idx,
         std::error_code ec;
         fs::remove_all(dest, ec);
         if (ec)
-            throw UserError("cannot remove unfinished keg '" + dest.string() + "': " +
-                            ec.message());
+            throw UserError("cannot remove unfinished keg '" + dest.string() +
+                            "': " + ec.message());
     } else if (fs::is_directory(dest) && !fs::is_empty(dest)) {
         // Already on disk — may be a Homebrew keg in the shared Cellar.
         // Do not claim it; cleanup must not delete what den did not build.

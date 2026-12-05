@@ -214,8 +214,8 @@ class FlakyServer {
         const std::string payload = status == 200 ? body : std::string{};
         const std::string location = status == 302 ? "Location: " + body + "\r\n" : "";
         send_all(fd, "HTTP/1.1 " + std::to_string(status) +
-                         " X\r\nContent-Length: " + std::to_string(payload.size()) +
-                         "\r\n" + location + "Connection: close\r\n\r\n" + payload);
+                         " X\r\nContent-Length: " + std::to_string(payload.size()) + "\r\n" +
+                         location + "Connection: close\r\n\r\n" + payload);
         ::close(fd);
     }
 

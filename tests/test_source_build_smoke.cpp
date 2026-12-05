@@ -124,7 +124,8 @@ TEST_SUITE("source_build_smoke") {
             CHECK(!recipe.source_url.empty());
         } catch (const std::exception& e) {
             MESSAGE("skipping tree recipe check: formula source unavailable from GitHub and "
-                    "brew fallback failed: " << std::string(e.what()));
+                    "brew fallback failed: "
+                    << std::string(e.what()));
         }
     }
 
