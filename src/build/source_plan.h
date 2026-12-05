@@ -108,14 +108,15 @@ struct SourcePlanRunner {
 
 SourcePlanRunner default_source_plan_runner();
 
-/// Replace the runner the provider's fixed-Cellar routing uses (tests only);
+/// Replace the runner the provider's source-build routing uses (tests only);
 /// nullptr restores the default.
 void set_source_plan_runner_for_testing(const SourcePlanRunner* runner);
 const SourcePlanRunner& active_source_plan_runner();
 
-/// G9: get `pkg`, whose bottle needs `foreign_fixed_cellar(config, pkg)`,
-/// into den's Cellar by a source build instead (with any build dependencies
-/// it needs), through the trust gate. Throws TrustHeldBack when an
+/// Build `pkg` from source, whether its bottle needs a foreign fixed Cellar
+/// or its installed tap keg was source-built. Force the requested root to
+/// build; dependencies still pour when possible. Runs through the trust gate
+/// with any build dependencies it needs. Throws TrustHeldBack when an
 /// unattended run defers it (already in the ledger).
 void route_to_source_build(const Config& config, const PackageIndex& idx, const Package& pkg);
 

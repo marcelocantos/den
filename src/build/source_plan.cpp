@@ -309,16 +309,16 @@ SourcePlanResult run_source_plan(const Config& config, const PackageIndex& idx,
 }
 
 void route_to_source_build(const Config& config, const PackageIndex& idx, const Package& pkg) {
-    auto plan = plan_source_build(config, idx, {pkg.name});
+    SourcePlanOptions opts;
+    opts.force_source.insert(pkg.name);
+    auto plan = plan_source_build(config, idx, {pkg.name}, opts);
     SPDLOG_DEBUG("source plan for {}:\n{}", pkg.name, describe_source_plan(plan));
     auto res = run_source_plan(config, idx, plan, current_trust_policy(config),
                                active_source_plan_runner());
     if (res.is_deferred(pkg.name)) {
         throw TrustHeldBack(pkg.name, pkg.version,
-                            "deferred '" + pkg.name + " " + pkg.version + "': its bottle needs " +
-                                foreign_fixed_cellar(config, pkg) +
-                                " and the source build was deferred; review with `den trust "
-                                "review`");
+                            "deferred '" + pkg.name + " " + pkg.version +
+                                "': its source build was deferred; review with `den trust review`");
     }
 }
 

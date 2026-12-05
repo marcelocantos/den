@@ -456,17 +456,35 @@ InstallResult HomebrewProvider::install(const Config& config, std::string_view n
 
     InstallResult result;
     result.resolved_version = pkg->version;
+    auto effective = resolve_per_provider(config.den_home, active);
+    const auto& effective_homebrew = effective["homebrew"];
     for (const auto* p : resolution.install_order) {
         const bool is_cask = p->artifact_type == ArtifactType::App || !p->cask_artifacts.empty();
+        bool source_upgrade = false;
+        const auto previous = effective_homebrew.find(p->name);
+        if (p->archives.empty() && p->url_install && previous != effective_homebrew.end() &&
+            previous->second != p->version) {
+            // A tap explicitly installed from source must retain the Ruby
+            // build path on upgrade. Another environment's stored keg, or a
+            // receipt for another package/version/tap, is not that choice.
+            const auto old_keg = package_path(config.store, keg_name(p->name), previous->second);
+            if (keg_owned_by_den(old_keg)) {
+                const auto source = read_source_build_receipt(old_keg);
+                const auto slash = p->name.rfind('/');
+                const auto tap = slash == std::string::npos ? "" : p->name.substr(0, slash);
+                source_upgrade = source && source->formula_tap == tap;
+            }
+        }
         if (is_cask) {
             install_one(config, *p);
         } else if (::den::is_installed(config.store, keg_name(p->name), p->version)) {
             // Already present in the shared Cellar — skip the download/extract.
             SPDLOG_DEBUG("{} {} already installed", p->name, p->version);
-        } else if (has_source_build(*p) && !foreign_fixed_cellar(config, *p).empty()) {
-            // G9: a bottle built for a fixed Cellar that isn't den's can't be
-            // poured here; build it from source instead (trust/unattended.h
-            // decides whether an unattended run may).
+        } else if (has_source_build(*p) &&
+                   (source_upgrade || !foreign_fixed_cellar(config, *p).empty())) {
+            // Preserve a source-installed tap's build method, or replace a
+            // bottle that needs a foreign fixed Cellar with a source build.
+            // Both paths retain dependency planning and unattended gates.
             route_to_source_build(config, *idx_, *p);
         } else {
             install_one_qualified(config, *p);

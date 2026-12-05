@@ -129,11 +129,48 @@ struct Recorder {
         r.build = [this](const Config& c, const PackageIndex&, const std::string& n,
                          const std::string& v) {
             log.push_back("build " + n);
-            fs::create_directories(c.store / n / v);
-            mark_keg_owned(c.store / n / v, n, v);
-            return c.store / n / v;
+            const auto keg = package_path(c.store, keg_name(n), v);
+            fs::create_directories(keg);
+            mark_keg_owned(keg, keg_name(n), v);
+            return keg;
         };
         return r;
+    }
+};
+
+struct SourceUpgrade {
+    fs::path tmp = fresh_tmp("source-plan-upgrade");
+    Config cfg = tmp_config(tmp);
+    const std::string name = "test/source/tool";
+    PackageIndex idx;
+    SourceBuildReceipt source;
+    fs::path old_keg = package_path(cfg.store, "tool", "1.0");
+    Recorder rec;
+    SourcePlanRunner runner = rec.runner();
+
+    SourceUpgrade() {
+        auto pkg = formula(name, "2.0", false);
+        pkg.archives.clear();
+        pkg.url_install = Package::UrlInstall{
+            *pkg.source_url,
+            *pkg.source_sha256,
+            {"system \"make\"", "system \"make\", \"install\", \"PREFIX=#{prefix}\""},
+            {}};
+        idx.packages[name] = pkg;
+        source.formula_tap = "test/source";
+        fs::create_directories(old_keg);
+        mark_keg_owned(old_keg, "tool", "1.0", 0, &source);
+        Manifest m;
+        m.packages["homebrew"][name] = "1.0";
+        write_manifest(cfg.den_home, "/", m);
+        set_source_plan_runner_for_testing(&runner);
+    }
+
+    ~SourceUpgrade() {
+        set_source_plan_runner_for_testing(nullptr);
+        set_unattended(std::nullopt);
+        std::error_code ec;
+        fs::remove_all(tmp, ec);
     }
 };
 
@@ -339,6 +376,80 @@ TEST_SUITE("build::source_plan") {
         // Nothing was downloaded for the bottle it can't pour.
         CHECK(fs::is_empty(cfg.cache / "archives"));
         fs::remove_all(tmp);
+    }
+
+    TEST_CASE("upgrade preserves a tap's source build in the effective active environment") {
+        SourceUpgrade f;
+        SUBCASE("root environment") {}
+        SUBCASE("inherited source install") {
+            write_manifest(f.cfg.den_home, "/project", Manifest{});
+            set_active_env(f.cfg.den_home, "/project");
+        }
+        // A source-only build dependency belongs in the plan even though it
+        // is absent from the provider's runtime dependency resolution.
+        f.idx.packages[f.name].build_dependencies = {"build-tool"};
+        f.idx.packages["build-tool"] = formula("build-tool", "1.0", false);
+        HomebrewProvider provider(&f.idx);
+        CHECK_NOTHROW(upgrade_packages(f.cfg, provider, f.idx, {f.name}));
+        CHECK(f.rec.log == std::vector<std::string>{"pour build-tool", "build " + f.name});
+        const auto active = active_env_path(f.cfg.den_home);
+        const auto m = read_manifest(f.cfg.den_home, active);
+        REQUIRE(m.packages.count("homebrew"));
+        CHECK(m.packages.at("homebrew").at(f.name) == "2.0");
+        CHECK_FALSE(m.packages.at("homebrew").count("build-tool"));
+        CHECK(fs::is_directory(f.cfg.store / "tool/2.0"));
+        CHECK(fs::is_directory(f.old_keg));
+        if (active != "/")
+            CHECK(read_manifest(f.cfg.den_home, "/").packages.at("homebrew").at(f.name) == "1.0");
+    }
+
+    TEST_CASE("native URL refusal remains without a matching active source receipt") {
+        SourceUpgrade f;
+        SUBCASE("missing receipt") {
+            fs::remove(f.old_keg / kDenReceiptFilename);
+        }
+        SUBCASE("non-source receipt") {
+            mark_keg_owned(f.old_keg, "tool", "1.0");
+        }
+        SUBCASE("another package's receipt") {
+            mark_keg_owned(f.old_keg, "other", "1.0", 0, &f.source);
+        }
+        SUBCASE("another version's receipt") {
+            mark_keg_owned(f.old_keg, "tool", "0.5", 0, &f.source);
+        }
+        SUBCASE("another tap's receipt") {
+            f.source.formula_tap = "other/source";
+            mark_keg_owned(f.old_keg, "tool", "1.0", 0, &f.source);
+        }
+        SUBCASE("symlinked receipt") {
+            const auto elsewhere = f.tmp / "receipt.json";
+            fs::rename(f.old_keg / kDenReceiptFilename, elsewhere);
+            fs::create_symlink(elsewhere, f.old_keg / kDenReceiptFilename);
+        }
+        SUBCASE("source keg belongs only to another environment") {
+            Manifest unrelated;
+            unrelated.packages["homebrew"][f.name] = "1.0";
+            write_manifest(f.cfg.den_home, "/other", unrelated);
+            write_manifest(f.cfg.den_home, "/", Manifest{});
+        }
+        HomebrewProvider provider(&f.idx);
+        CHECK_THROWS_WITH_AS(provider.install(f.cfg, f.name, "2.0"),
+                             doctest::Contains("unsupported install step"), UserError);
+        CHECK(f.rec.log.empty());
+        CHECK_FALSE(fs::exists(f.cfg.store / "tool/2.0"));
+        CHECK(fs::is_directory(f.old_keg));
+    }
+
+    TEST_CASE("a source-installed tap upgrade retains the unattended source-off gate") {
+        SourceUpgrade f;
+        set_unattended("source upgrade test");
+        HomebrewProvider provider(&f.idx);
+        CHECK_THROWS_WITH_AS(provider.install(f.cfg, f.name, "2.0"),
+                             doctest::Contains("source build was deferred"), TrustHeldBack);
+        CHECK(f.rec.log.empty());
+        CHECK_FALSE(fs::exists(f.cfg.store / "tool/2.0"));
+        CHECK(read_manifest(f.cfg.den_home, "/").packages.at("homebrew").at(f.name) == "1.0");
+        CHECK(ledger(f.cfg).find("trust.unattended_source_builds=off") != std::string::npos);
     }
 
     TEST_CASE("install -s runs post_install steps for every keg it builds or pours") {
