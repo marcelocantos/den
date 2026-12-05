@@ -71,9 +71,12 @@ std::string shared_prefix_hint();
 /// A file mode as four octal digits, e.g. 0644 -> "0644".
 std::string format_file_mode(unsigned mode);
 
-/// Problem description when `mode` gives group or other any access to the
-/// sensitive file `p` (config.json, *.key, *.pem), or an empty string when it
-/// is private. The mode is shown in octal.
+/// Problem description when `mode` gives group or other access to sensitive
+/// file `p` (config.json, *.key, *.pem), or an empty string when safe. A PEM
+/// file containing only complete recognized public-key/certificate blocks
+/// may be readable, but not writable or executable by group/other. Unreadable,
+/// mixed, unrecognized or oversized PEM content stays private. Modes are shown
+/// in octal.
 std::string sensitive_file_mode_problem(const fs::path& p, unsigned mode);
 
 /// One thing den's own prefix still takes from Homebrew's.

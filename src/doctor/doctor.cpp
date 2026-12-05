@@ -29,6 +29,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <sys/stat.h>
 #include <tuple>
 #include <vector>
@@ -361,8 +362,76 @@ void check_keg_linkage(const Config& config, std::vector<Finding>& findings,
 
 // ---------------------------------------------------------------------------
 // Check 7: file permissions on sensitive files
-// config.json and any *.key / *.pem files should be mode 0600.
+// Config and keys stay private. Public PEM assets may be readable, but must
+// not grant group/other write or execute access.
 // ---------------------------------------------------------------------------
+bool contains_only_public_pem(const fs::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+        return false;
+    // Read at most the budget plus one byte, even if the file grows during
+    // the read. Larger bundles conservatively keep the private-file check.
+    constexpr std::streamsize kMaxPublicPemBytes = 1024 * 1024;
+    std::string contents(static_cast<size_t>(kMaxPublicPemBytes + 1), '\0');
+    input.read(contents.data(), static_cast<std::streamsize>(contents.size()));
+    if (input.gcount() > kMaxPublicPemBytes || input.bad() || !input.eof())
+        return false;
+    contents.resize(static_cast<size_t>(input.gcount()));
+    std::istringstream pem(std::move(contents));
+    constexpr std::string_view alphabet =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string end_marker;
+    std::string line;
+    size_t encoded_size = 0;
+    size_t last_value = 0;
+    unsigned padding = 0;
+    bool found_public = false;
+    while (std::getline(pem, line)) {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos)
+            continue;
+        line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
+        if (end_marker.empty()) {
+            for (const auto* label : {"CERTIFICATE", "PUBLIC KEY", "RSA PUBLIC KEY"}) {
+                if (line == "-----BEGIN " + std::string(label) + "-----") {
+                    end_marker = "-----END " + std::string(label) + "-----";
+                    break;
+                }
+            }
+            if (end_marker.empty())
+                return false; // private/unknown labels and outside text stay protected
+            encoded_size = 0;
+            last_value = 0;
+            padding = 0;
+        } else if (line == end_marker) {
+            // Base64 has four-character quanta and at most two padding
+            // characters. Unused bits in the final sextet must be zero.
+            if (encoded_size == 0 || encoded_size % 4 != 0 ||
+                (padding == 1 && (last_value & 0x03) != 0) ||
+                (padding == 2 && (last_value & 0x0f) != 0))
+                return false;
+            found_public = true;
+            end_marker.clear();
+        } else {
+            for (const auto c : line) {
+                if (c == '=') {
+                    if (++padding > 2)
+                        return false;
+                } else {
+                    const auto value = alphabet.find(c);
+                    if (padding != 0 || value == std::string_view::npos)
+                        return false;
+                    last_value = value;
+                }
+                ++encoded_size;
+            }
+        }
+    }
+    // This classifies envelopes, not cryptographic key/certificate validity.
+    // A read failure, empty file or incomplete block is never an exemption.
+    return pem.eof() && !pem.bad() && found_public && end_marker.empty();
+}
+
 void check_file_permissions(const Config& config, std::vector<Finding>& findings) {
     SPDLOG_DEBUG("check: file permissions");
 
@@ -927,10 +996,18 @@ std::string format_file_mode(unsigned mode) {
 }
 
 std::string sensitive_file_mode_problem(const fs::path& p, unsigned mode) {
-    // Group and other must have no read/write/exec bits.
-    constexpr unsigned bad_bits = 077; // g+rwx o+rwx
+    // Group and other must have no access unless the complete PEM file is
+    // recognized as public. Config and *.key files are always private.
+    constexpr unsigned bad_bits = S_IRWXG | S_IRWXO;
     if ((mode & bad_bits) == 0)
         return {};
+    if (p.extension() == ".pem" && contains_only_public_pem(p)) {
+        constexpr unsigned public_bad_bits = S_IWGRP | S_IXGRP | S_IWOTH | S_IXOTH;
+        if ((mode & public_bad_bits) == 0)
+            return {};
+        return "public PEM file has overly permissive mode " + format_file_mode(mode & 0777u) +
+               " (group/other write or execute is not allowed): " + p.string();
+    }
     return "sensitive file has overly permissive mode " + format_file_mode(mode & 0777u) +
            " (expected " + format_file_mode(kConfigFileMode) + "): " + p.string();
 }

@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <sys/stat.h>
@@ -129,6 +130,109 @@ TEST_SUITE("settings::config_mode") {
         const auto out = run_den("doctor", tmp.path.string());
         CAPTURE(out);
         CHECK(out.find("overly permissive") == std::string::npos);
+    }
+
+    TEST_CASE("doctor permits public PEM reads but protects public asset integrity") {
+        TempDir tmp;
+        const auto path = tmp.path / "public.pem";
+        // These fixtures test envelope/base64 classification, not the
+        // cryptographic validity of a certificate or key.
+        for (const auto* label : {"CERTIFICATE", "PUBLIC KEY", "RSA PUBLIC KEY"}) {
+            CAPTURE(label);
+            std::ofstream(path) << "-----BEGIN " << label << "-----\ncHVibGlj\n-----END " << label
+                                << "-----\n";
+            CHECK(sensitive_file_mode_problem(path, 0644).empty());
+            CHECK(sensitive_file_mode_problem(path, 0444).empty());
+            for (const auto mode : {0666u, 0755u}) {
+                const auto problem = sensitive_file_mode_problem(path, mode);
+                CHECK(problem.find("public PEM file") != std::string::npos);
+                CHECK(problem.find(format_file_mode(mode)) != std::string::npos);
+            }
+        }
+        std::ofstream(path)
+            << "\r\n-----BEGIN CERTIFICATE-----\r\ncHVibGlj\r\n"
+               "-----END CERTIFICATE-----\r\n\r\n"
+               "-----BEGIN PUBLIC KEY-----\nYQ==\n-----END PUBLIC KEY-----\n"
+               "-----BEGIN RSA PUBLIC KEY-----\nYWI=\n-----END RSA PUBLIC KEY-----\n";
+        CHECK(sensitive_file_mode_problem(path, 0644).empty());
+    }
+
+    TEST_CASE("doctor keeps private mixed unknown and malformed PEM content protected") {
+        TempDir tmp;
+        const auto path = tmp.path / "protected.pem";
+        const std::string public_pem =
+            "-----BEGIN CERTIFICATE-----\ncHVibGlj\n-----END CERTIFICATE-----\n";
+        const std::string private_pem =
+            "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\n-----END PRIVATE KEY-----\n";
+        for (const auto& content :
+             {private_pem,
+              std::string("-----BEGIN RSA PRIVATE KEY-----\nc2VjcmV0\n"
+                          "-----END RSA PRIVATE KEY-----\n"),
+              std::string("-----BEGIN ENCRYPTED PRIVATE KEY-----\nc2VjcmV0\n"
+                          "-----END ENCRYPTED PRIVATE KEY-----\n"),
+              public_pem + private_pem, private_pem + public_pem,
+              public_pem + "unrecognized trailing text\n",
+              std::string("-----BEGIN UNKNOWN-----\ncHVibGlj\n-----END UNKNOWN-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\ncHVibGlj\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\ncHVibGlj\n-----END CERTIFICATE-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\nnot base64!\n-----END PUBLIC KEY-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\nYQ==cHVibGlj\n-----END PUBLIC KEY-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\nYQ===\n-----END PUBLIC KEY-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\nYR==\n-----END PUBLIC KEY-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\nYWJ=\n-----END PUBLIC KEY-----\n"),
+              std::string("-----BEGIN PUBLIC KEY-----\nYQ\n-----END PUBLIC KEY-----\n"),
+              std::string()}) {
+            CAPTURE(content);
+            std::ofstream(path) << content;
+            CHECK_FALSE(sensitive_file_mode_problem(path, 0644).empty());
+            CHECK_FALSE(sensitive_file_mode_problem(path, 0444).empty());
+            CHECK(sensitive_file_mode_problem(path, 0600).empty());
+        }
+    }
+
+    TEST_CASE("oversized public PEM files conservatively stay protected") {
+        TempDir tmp;
+        const auto path = tmp.path / "oversized.pem";
+        constexpr size_t kOversizedPayloadBytes = 2 * 1024 * 1024;
+        std::ofstream(path) << "-----BEGIN PUBLIC KEY-----\n"
+                            << std::string(kOversizedPayloadBytes, 'A')
+                            << "\n-----END PUBLIC KEY-----\n";
+        CHECK_FALSE(sensitive_file_mode_problem(path, 0644).empty());
+        CHECK(sensitive_file_mode_problem(path, 0600).empty());
+    }
+
+    TEST_CASE("unreadable PEM and public-looking key or config files stay protected") {
+        TempDir tmp;
+        // A dangling link cannot be read even when tests run as root.
+        const auto unreadable = tmp.path / "unreadable.pem";
+        fs::create_symlink(tmp.path / "missing", unreadable);
+        CHECK_FALSE(sensitive_file_mode_problem(unreadable, 0644).empty());
+        for (const auto* name : {"config.json", "public.key"}) {
+            const auto path = tmp.path / name;
+            std::ofstream(path)
+                << "-----BEGIN PUBLIC KEY-----\ncHVibGlj\n-----END PUBLIC KEY-----\n";
+            CHECK_FALSE(sensitive_file_mode_problem(path, 0644).empty());
+            CHECK(sensitive_file_mode_problem(path, 0600).empty());
+        }
+    }
+
+    TEST_CASE("den doctor distinguishes public and private PEM files through the CLI") {
+        TempDir tmp;
+        run_den("set daemon.auto_download false", tmp.path.string());
+        const auto public_path = tmp.path / "certificate.pem";
+        const auto private_path = tmp.path / "private.pem";
+        std::ofstream(public_path)
+            << "-----BEGIN CERTIFICATE-----\ncHVibGlj\n-----END CERTIFICATE-----\n";
+        std::ofstream(private_path)
+            << "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\n-----END PRIVATE KEY-----\n";
+        fs::permissions(public_path, static_cast<fs::perms>(0444));
+        fs::permissions(private_path, static_cast<fs::perms>(0644));
+        const auto out = run_den("doctor", tmp.path.string());
+        CAPTURE(out);
+        CHECK(out.find(public_path.string()) == std::string::npos);
+        CHECK(out.find(private_path.string()) != std::string::npos);
+        CHECK(out.find("overly permissive mode 0644 (expected 0600)") != std::string::npos);
     }
 
     TEST_CASE("den doctor flags a 0644 config.json and shows 0644") {
