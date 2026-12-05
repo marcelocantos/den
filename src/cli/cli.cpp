@@ -1222,9 +1222,8 @@ void Cli::M::setup() {
             if (pkg && pkg->version == use_version) {
                 install_packages(cfg, provider, idx, {use_name});
             } else {
-                SPDLOG_ERROR("version {} of {} is not installed and not available in the index",
-                             use_version, use_name);
-                return;
+                throw UserError("version " + use_version + " of " + use_name +
+                                " is not installed and not available in the index");
             }
         }
 

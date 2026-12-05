@@ -521,6 +521,17 @@ std::vector<InstalledPackage> HomebrewProvider::list_installed(const Config& con
     return pkgs;
 }
 
+bool HomebrewProvider::is_installed(const Config& config, std::string_view name,
+                                    std::string_view version) const {
+    if (PackageProvider::is_installed(config, name, version))
+        return true;
+    // Qualified formula identities live in manifests; their installed kegs
+    // use the leaf name. Preserve the exact-name check above for casks and
+    // other identities, and do not count an unfinished pour as installed.
+    const auto bare = keg_name(name);
+    return bare != name && ::den::is_installed(config.store, bare, std::string(version));
+}
+
 fs::path HomebrewProvider::package_root(const Config& config, std::string_view name,
                                         std::string_view version) const {
     // Casks live under den's caskroom, not the shared Cellar.

@@ -973,6 +973,55 @@ TEST_SUITE("cli::integration") {
         CHECK(after.find("\"3.6.3\"") == std::string::npos);
     }
 
+    TEST_CASE("use switches qualified tap kegs without an old index entry and fails truthfully") {
+        TempDir home;
+        const auto prefix = home.path / "pfx";
+        const auto cellar = prefix / "Cellar";
+        const std::string name = "test/rollback/tool";
+        for (const auto& version : {"1.0", "2.0"}) {
+            const auto keg = cellar / "tool" / version;
+            fs::create_directories(keg / "bin");
+            std::ofstream(keg / "bin/tool") << "tool " << version << '\n';
+            mark_keg_owned(keg, "tool", version);
+        }
+        const auto manifest_path = home.path / "manifests/ROOT/manifest.json";
+        fs::create_directories(manifest_path.parent_path());
+        std::ofstream(manifest_path) << R"({"packages":{"homebrew":{"test/rollback/tool":"2.0"}}})";
+        SUBCASE("only the newer version is indexed") {
+            fs::create_directories(home.path / "cache");
+            std::ofstream(home.path / "cache/index.json")
+                << R"({"packages":[{"name":"test/rollback/tool","version":"2.0",
+                     "artifact_type":"binary","dependencies":[],"archives":{}}]})";
+        }
+        SUBCASE("there is no index") {}
+        const auto manifest = [&] {
+            std::ifstream input(manifest_path);
+            return std::string(std::istreambuf_iterator<char>(input), {});
+        };
+        for (const auto& version : {"2.0", "1.0", "2.0"}) {
+            const auto result = run_den_with_cellar("use " + name + " " + version,
+                                                    home.path.string(), cellar.string());
+            INFO(result.output);
+            REQUIRE(result.exit_code == 0);
+            CHECK(result.output.find("Switched " + name + " to " + version) != std::string::npos);
+            CHECK(manifest().find("\"" + name + "\": \"" + version + "\"") != std::string::npos);
+            CHECK(manifest().find("\"tool\":") == std::string::npos);
+            REQUIRE(fs::is_symlink(prefix / "bin/tool"));
+            CHECK(fs::canonical(prefix / "bin/tool") ==
+                  fs::canonical(cellar / "tool" / version / "bin/tool"));
+        }
+
+        const auto before = manifest();
+        const auto link_before = fs::read_symlink(prefix / "bin/tool");
+        const auto missing =
+            run_den_with_cellar("use " + name + " 3.0", home.path.string(), cellar.string());
+        CHECK(missing.exit_code != 0);
+        CHECK(missing.output.find("version 3.0 of " + name + " is not installed") !=
+              std::string::npos);
+        CHECK(manifest() == before);
+        CHECK(fs::read_symlink(prefix / "bin/tool") == link_before);
+    }
+
     // -----------------------------------------------------------------------
     // 19. `den upgrade` with no names makes one pass, however many provider
     //     buckets the manifest has (it used to make one per bucket).
