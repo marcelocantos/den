@@ -91,3 +91,12 @@ build/den: build
 # afterwards. VR_* knobs: see scripts/verify-release.sh.
 verify-release:
 	scripts/verify-release.sh $(RELEASE_TAG)
+
+# Local-build manual adoption journey. Requires live Homebrew/GHCR and a
+# compiler; ADOPTION_ROOT must be a fresh directory below scratch-root.
+# The existing binary is tested as-is; this target never rebuilds it.
+BINARY ?= build/den
+.PHONY: verify-adoption
+verify-adoption:
+	@test -n "$(ADOPTION_ROOT)" || (echo "set ADOPTION_ROOT below scratch-root"; exit 2)
+	uv run python scripts/verify-adoption.py --binary "$(BINARY)" --root "$(ADOPTION_ROOT)"
