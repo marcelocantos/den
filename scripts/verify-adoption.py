@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import pwd
 import shlex
+import signal
 import subprocess
 import sys
 import tarfile
@@ -74,10 +75,21 @@ def main():
 
     def run(name, command, *, failure=None, contains=None, equals=None):
         print(f"RUN {name}: {shlex.join(map(str, command))}", flush=True)
-        result = subprocess.run(list(map(str, command)), cwd=root, env=env,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, timeout=1200)
         log = root / "logs" / f"{len(report['steps']) + 1:02d}-{name}.log"
+        with subprocess.Popen(list(map(str, command)), cwd=root, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, start_new_session=True) as process:
+            try:
+                output, _ = process.communicate(timeout=1200)
+            except BaseException:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                output, _ = process.communicate()
+                log.write_text(output)
+                raise
+            result = subprocess.CompletedProcess(command, process.returncode, output)
         log.write_text(result.stdout)
         report["steps"].append({"name": name, "exit_code": result.returncode,
                                 "log": str(log)})
@@ -191,7 +203,7 @@ def main():
         remaining = json.loads(manifest.read_text()).get("packages", {}).get("homebrew", {})
         require(not remaining, f"packages remained in the manifest: {remaining}")
         report["status"] = "passed"
-    except Exception as exc:
+    except BaseException as exc:
         report["status"] = "failed"
         report["error"] = str(exc)
         raise
