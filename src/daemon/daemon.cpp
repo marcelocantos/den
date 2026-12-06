@@ -4,6 +4,7 @@
 #include "daemon.h"
 #include "../activity/activity.h"
 #include "../core/error.h"
+#include "../core/operation_lock.h"
 #include "../core/version.h"
 #include "../env/disabled.h"
 #include "../env/environment.h"
@@ -765,7 +766,7 @@ MaintenanceReport run_maintenance_cycle(const fs::path& cellar, const fs::path& 
                     newly_held.push_back(pu.name);
                 return true;
             });
-            UpgradePassResult res = run_upgrade_pass(cellar, den_home, state, hooks.apply);
+            UpgradePassResult res = run_upgrade_pass(cellar, den_home, state, hooks.apply, &idx);
             for (auto& pu : held_pending)
                 state.pending.push_back(std::move(pu));
             std::sort(
@@ -952,7 +953,7 @@ void run_daemon(const Config& config, bool once) {
 
     // ---- PID file + exclusive flock ----------------------------------------
     fs::path pid_file = pid_path(den_home);
-    int pid_fd = ::open(pid_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int pid_fd = ::open(pid_file.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
     if (pid_fd < 0) {
         throw UserError("daemon: cannot open PID file " + pid_file.string());
     }
@@ -961,17 +962,42 @@ void run_daemon(const Config& config, bool once) {
         throw UserError("daemon: another instance is already running (flock failed)");
     }
 
-    // Write PID.
+    // Keep the inode stable: unlinking the PID file lets a new opener lock a
+    // different inode while a contender still has the old one open. Clear it
+    // only while holding the lock, including on exceptional exits. CLOEXEC
+    // prevents spawned package tools from prolonging daemon ownership.
+    struct PidLock {
+        int fd;
+        ~PidLock() {
+            if (::ftruncate(fd, 0) != 0)
+                SPDLOG_ERROR("daemon: cannot clear PID file: {}", std::strerror(errno));
+            if (::close(fd) != 0)
+                SPDLOG_ERROR("daemon: cannot close PID file: {}", std::strerror(errno));
+        }
+    } pid_lock{pid_fd};
+    if (::ftruncate(pid_fd, 0) != 0)
+        throw UserError("daemon: cannot clear PID file " + pid_file.string());
+
+    // Write the complete PID before publishing a running daemon.
     std::string pid_str = std::to_string(::getpid()) + "\n";
-    (void)::write(pid_fd, pid_str.c_str(), pid_str.size());
-    // Keep pid_fd open (holds the lock) until we exit.
+    size_t written = 0;
+    while (written < pid_str.size()) {
+        const auto count = ::write(pid_fd, pid_str.data() + written, pid_str.size() - written);
+        if (count < 0 && errno == EINTR)
+            continue;
+        if (count <= 0)
+            throw UserError("daemon: cannot write PID file " + pid_file.string());
+        written += static_cast<size_t>(count);
+    }
 
     // ---- SIGTERM handler ---------------------------------------------------
     struct sigaction sa{};
     sa.sa_handler = sigterm_handler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
-    ::sigaction(SIGTERM, &sa, nullptr);
+    g_terminate = 0;
+    if (::sigaction(SIGTERM, &sa, nullptr) != 0)
+        throw UserError("daemon: cannot install termination handler");
 
     // Nobody watches the daemon's installs: the unattended trust policy
     // applies to everything it does (trust/unattended.h).
@@ -995,6 +1021,8 @@ void run_daemon(const Config& config, bool once) {
             settings.interval_secs > 0 ? settings.interval_secs : DEFAULT_INTERVAL_SECS;
 
         SPDLOG_DEBUG("daemon: sleeping {}s", interval);
+        if (!once)
+            log_daemon(den_home, "next maintenance check in " + std::to_string(interval) + "s");
 
         // Sleep in 1-second ticks so we wake quickly on SIGTERM.
         for (uint64_t i = 0; !once && i < interval && !g_terminate; ++i) {
@@ -1003,7 +1031,35 @@ void run_daemon(const Config& config, bool once) {
         if (g_terminate)
             break;
 
-        // Re-read settings after the sleep (they may have changed).
+        // Serialize the complete cycle with manual mutations. In particular,
+        // read settings, prefix, pins and the active environment only after a
+        // waiting cycle owns the home lock. The store may have changed since
+        // the long-running daemon started.
+        std::unique_ptr<HomeMutationLock> home_operation;
+        std::unique_ptr<StoreMutationLock> store_operation;
+        auto cycle_config = config;
+        try {
+            const auto cancelled = [] { return g_terminate != 0; };
+            log_daemon(den_home, "waiting for home mutation lock");
+            home_operation = std::make_unique<HomeMutationLock>(den_home, cancelled);
+            cycle_config = Config::detect();
+            if (cycle_config.den_home != den_home)
+                throw UserError("daemon home changed while running");
+            log_daemon(den_home, "waiting for store mutation lock");
+            store_operation = std::make_unique<StoreMutationLock>(cycle_config.store, cancelled);
+            if (g_terminate)
+                break;
+            register_store_home(cycle_config.store, den_home);
+        } catch (const UserError& e) {
+            if (g_terminate)
+                break;
+            log_daemon(den_home, std::string("maintenance deferred: ") + e.what());
+            if (once)
+                throw;
+            continue;
+        }
+        if (g_terminate)
+            break;
         settings = read_daemon_settings(den_home);
 
         SPDLOG_INFO("daemon: running maintenance cycle");
@@ -1014,11 +1070,12 @@ void run_daemon(const Config& config, bool once) {
                                settings.upgrade_window};
         PackageIndex idx;
         bool applied_any = false;
-        MaintenanceReport rep = run_maintenance_cycle(config.store, den_home, ms, state,
-                                                      make_live_hooks(config, idx, applied_any));
+        MaintenanceReport rep =
+            run_maintenance_cycle(cycle_config.store, den_home, ms, state,
+                                  make_live_hooks(cycle_config, idx, applied_any));
         if (applied_any) {
             try {
-                materialise(den_home, config.store, active_env_path(den_home), &idx);
+                materialise(den_home, cycle_config.store, active_env_path(den_home), &idx);
             } catch (const std::exception& e) {
                 state.errors.push_back(std::string("materialise: ") + e.what());
             }
@@ -1036,11 +1093,7 @@ void run_daemon(const Config& config, bool once) {
     SPDLOG_INFO("daemon: shutting down");
     log_daemon(den_home, "daemon shutting down");
 
-    // Release lock and clean up PID file.
-    ::flock(pid_fd, LOCK_UN);
-    ::close(pid_fd);
-    std::error_code ec;
-    fs::remove(pid_file, ec);
+    // pid_lock clears the PID and releases the lock without unlinking its inode.
 }
 
 void stop_daemon(const Config& config) {

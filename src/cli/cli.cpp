@@ -15,6 +15,7 @@
 #include "../core/config.h"
 #include "../core/error.h"
 #include "../core/local_time.h"
+#include "../core/operation_lock.h"
 #include "../core/version.h"
 #include "../daemon/daemon.h"
 #include "../doctor/doctor.h"
@@ -1168,8 +1169,7 @@ void Cli::M::setup() {
     env_use->callback([this] {
         auto cfg = Config::detect();
         set_active_env(cfg.den_home, env_use_name);
-        auto slug = env_slug(env_use_name);
-        print_env_switch(cfg, slug);
+        print_env_switch(cfg, env_use_name);
     });
 
     auto* env_show = env->add_subcommand("show", "Show active environment");
@@ -1269,8 +1269,9 @@ void Cli::M::setup() {
     // --- shell-env (eval'd by init / den env use wrapper; not a user command) ---
     auto* shell_env =
         app.add_subcommand("shell-env", "Print env switch exports for eval (used by den init)");
-    shell_env->add_option("env", shell_env_name,
-                          "Environment path or slug (default: active; / = root)");
+    shell_env->add_option(
+        "env", shell_env_name,
+        "Environment path or name (omitted: inherited/active; default: active; /: root)");
     shell_env->callback([this] {
         auto cfg = Config::detect();
         print_env_switch(cfg, shell_env_name);
@@ -1827,19 +1828,24 @@ void Cli::M::setup() {
     svc_start->add_option("names", service_names, "Service names")->required();
     svc_start->callback([this] {
         auto cfg = Config::detect();
-        for (const auto& name : service_names) {
+        bool failed = false;
+        for (const auto& name : std::set<std::string>(service_names.begin(), service_names.end())) {
             auto spec = resolve_service_spec(cfg, name);
             if (!spec) {
                 SPDLOG_ERROR("no service spec for '{}' (looked for spec.json and homebrew plist)",
                              name);
+                failed = true;
                 continue;
             }
             if (start_service(cfg, *spec)) {
                 std::cout << "Started " << name << "\n";
             } else {
                 SPDLOG_ERROR("failed to start '{}'", name);
+                failed = true;
             }
         }
+        if (failed)
+            throw UserError("one or more services could not be started");
     });
 
     auto* svc_stop = services->add_subcommand("stop", "Stop services");
@@ -1851,6 +1857,9 @@ void Cli::M::setup() {
         auto stopped = stop_services_ordered(cfg, service_names, services_stop_timeout);
         for (const auto& name : stopped)
             std::cout << "Stopped " << name << "\n";
+        if (stopped.size() !=
+            std::set<std::string>(service_names.begin(), service_names.end()).size())
+            throw UserError("one or more services could not be stopped safely");
     });
 
     auto* svc_restart = services->add_subcommand("restart", "Restart services");
@@ -1859,18 +1868,25 @@ void Cli::M::setup() {
         auto cfg = Config::detect();
         // Stop in dependency order, then start in reverse (dependencies first).
         auto stop_order = stop_services_ordered(cfg, service_names, services_stop_timeout);
+        bool failed = stop_order.size() !=
+                      std::set<std::string>(service_names.begin(), service_names.end()).size();
         std::vector<std::string> start_order(stop_order.rbegin(), stop_order.rend());
         for (const auto& name : start_order) {
             auto spec = resolve_service_spec(cfg, name);
             if (!spec) {
                 SPDLOG_ERROR("no service spec for '{}'", name);
+                failed = true;
                 continue;
             }
             if (start_service(cfg, *spec))
                 std::cout << "Restarted " << name << "\n";
-            else
+            else {
                 SPDLOG_ERROR("failed to restart '{}'", name);
+                failed = true;
+            }
         }
+        if (failed)
+            throw UserError("one or more services could not be restarted safely");
     });
 
     auto* svc_status = services->add_subcommand("status", "Show status of a service");
@@ -2022,6 +2038,49 @@ int Cli::run(int argc, char** argv) {
         if (std::string_view(argv[i]) == "--")
             break;
     }
+    // CLI11 parses flags first, then runs this callback before subcommands.
+    // Consequently every mutator detects its config and reads its plan only
+    // after acquiring the transaction locks, including a command that waited.
+    std::unique_ptr<HomeMutationLock> home_lock;
+    std::unique_ptr<StoreMutationLock> store_lock;
+    m->app.parse_complete_callback([&] {
+        const auto commands = m->app.get_subcommands();
+        if (commands.empty())
+            return;
+        const auto* command = commands.front();
+        const auto name = command->get_name();
+        const std::set<std::string> read_only = {
+            "list",           "run",      "info", "search",    "deps",   "doctor",
+            "replica-verify", "config",   "init", "shell-env", "status", "get",
+            "settings",       "outdated", "log",  "whence",    "smoke"};
+        if (read_only.contains(name) || name == "daemon")
+            return; // The daemon locks each cycle, never its lifetime.
+        if (name == "env" || name == "services" || name == "trust") {
+            const auto children = command->get_subcommands();
+            if (!children.empty()) {
+                const auto sub = children.front()->get_name();
+                if (sub == "list" || sub == "show" || sub == "freeze" || sub == "status" ||
+                    sub == "logs" || sub == "review")
+                    return;
+            }
+        }
+        home_lock = std::make_unique<HomeMutationLock>(Config::detect().den_home);
+        // Configuration, pins and stop requests must remain usable when a
+        // previously selected store is unavailable or its registry is corrupt.
+        // Prefix migration acquires its own ordered source/destination locks.
+        const std::set<std::string> home_only = {"set",   "pin",         "unpin",         "tap",
+                                                 "trust", "self-update", "migrate-prefix"};
+        if (home_only.contains(name))
+            return;
+        if (name == "services") {
+            const auto children = command->get_subcommands();
+            if (!children.empty() && children.front()->get_name() == "stop")
+                return;
+        }
+        const auto cfg = Config::detect();
+        store_lock = std::make_unique<StoreMutationLock>(cfg.store);
+        register_store_home(cfg.store, cfg.den_home);
+    });
     try {
         m->app.parse(argc, argv);
     } catch (const CLI::ParseError& e) {

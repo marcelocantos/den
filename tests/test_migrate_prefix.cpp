@@ -105,6 +105,13 @@ std::map<std::string, std::string> tree_snapshot(const fs::path& root) {
     for (auto it = fs::recursive_directory_iterator(root, ec);
          it != fs::recursive_directory_iterator(); it.increment(ec)) {
         const auto& p = it->path();
+        // Mutation serialization adds one stable, owned lock at the prefix
+        // root. The package/content oracle excludes exactly that metadata,
+        // retaining every other path, byte, symlink and timestamp check.
+        if (p == root / ".den-Cellar-mutation.lock") {
+            CHECK(fs::is_regular_file(fs::symlink_status(p)));
+            continue;
+        }
         auto st = fs::symlink_status(p, ec);
         std::string sig = std::to_string(static_cast<int>(st.type()));
         if (fs::is_regular_file(st)) {
@@ -252,6 +259,8 @@ struct Legacy {
         ServiceSpec spec;
         spec.name = "mpsvc";
         spec.argv = {"/bin/sh", "-c", "sleep 300"};
+        spec.upgrade_package = "aaa";
+        spec.health_argv = {(brew / "Cellar/aaa/1.0/bin/aaa").string(), "--health"};
         spec.env = {{"PATH", (brew / "bin").string() + ":/usr/bin:/bin"},
                     {"TOOL", (brew / "opt" / "aaa" / "bin" / "aaa").string()}};
         {
@@ -389,13 +398,15 @@ TEST_SUITE("migrate_prefix") {
         CHECK(rebase_prefix_paths("--verbose", from, to) == "--verbose");
     }
 
-    TEST_CASE("rebase_service_spec touches argv, env and working_dir only") {
+    TEST_CASE("rebase_service_spec relocates execution and readiness paths") {
         ServiceSpec s;
         s.name = "redis";
         s.argv = {"/opt/homebrew/opt/redis/bin/redis-server", "/opt/homebrew/etc/redis.conf"};
         s.env = {{"PATH", "/opt/homebrew/bin:/bin"}, {"X", "y"}};
         s.working_dir = "/opt/homebrew/var";
         s.depends_on = {"other"};
+        s.health_argv = {"/opt/homebrew/Cellar/redis/1/bin/check",
+                         "--config=/opt/homebrew/etc/redis.conf"};
         auto r = rebase_service_spec(s, "/opt/homebrew", "/d/prefix");
         CHECK(r.argv[0] == "/d/prefix/opt/redis/bin/redis-server");
         CHECK(r.argv[1] == "/d/prefix/etc/redis.conf");
@@ -403,6 +414,8 @@ TEST_SUITE("migrate_prefix") {
         CHECK(r.env[1].second == "y");
         CHECK(r.working_dir == "/d/prefix/var");
         CHECK(r.depends_on == s.depends_on);
+        CHECK(r.health_argv == std::vector<std::string>{"/d/prefix/Cellar/redis/1/bin/check",
+                                                        "--config=/d/prefix/etc/redis.conf"});
         CHECK(r.name == "redis");
     }
 
@@ -535,6 +548,24 @@ TEST_SUITE("migrate_prefix") {
         CHECK(plan.shell_rc_init_lines[0].second == 2);
     }
 
+    TEST_CASE("plan detects a service whose only migrating path is its readiness command") {
+        MpTmp tmp;
+        Legacy f(tmp.path);
+        ScopedEnv h("DEN_HOME", f.den_home.string());
+        ScopedEnv dp("DEN_PREFIX", std::nullopt);
+        ScopedEnv bp("HOMEBREW_PREFIX", f.brew.string());
+        ScopedEnv bc("HOMEBREW_CELLAR", (f.brew / "Cellar").string());
+        const auto cfg = Config::detect();
+        auto spec = load_spec(cfg, "mpsvc");
+        REQUIRE(spec);
+        spec->env.clear();
+        save_spec(cfg, *spec);
+        const auto idx = load_index(cfg.cache / "index.json");
+        const auto plan = plan_migrate_prefix(cfg, idx, f.to, f.home, false);
+        REQUIRE(plan.services.size() == 1);
+        CHECK(plan.services[0].changes);
+    }
+
     TEST_CASE("plan never downgrades: an index older than the manifest blocks") {
         MpTmp tmp;
         Legacy f(tmp.path);
@@ -585,7 +616,7 @@ TEST_SUITE("migrate_prefix") {
         CHECK(has(r.out, "disk       total "));
         CHECK(has(r.out, "free at " + f.den_home.string() + ": 953.67 MB (1000000000 bytes)"));
         CHECK(has(r.out, "5 kegs, 1 drift, 1 pinned, 0 blocked"));
-        CHECK(has(r.out, brew + " writes: 0"));
+        CHECK(has(r.out, brew + " package writes: 0"));
         CHECK(has(r.out, "Dry run: nothing was changed"));
         CHECK_FALSE(fs::exists(f.to));
         CHECK_FALSE(fs::exists(migrate_prefix_journal_path(f.den_home)));
@@ -604,7 +635,8 @@ TEST_SUITE("migrate_prefix") {
         CHECK(r.code == 1);
         CHECK(has(r.out, "Refusing: the move writes"));
         CHECK(has(r.out, "only 10 B (10 bytes) is free"));
-        CHECK_FALSE(fs::exists(f.to));
+        CHECK_FALSE(fs::exists(f.to / "Cellar"));
+        CHECK(fs::is_regular_file(f.to / ".den-Cellar-mutation.lock"));
         CHECK_FALSE(fs::exists(migrate_prefix_journal_path(f.den_home)));
         CHECK(tree_snapshot(f.brew) == brew_before);
     }
@@ -618,7 +650,8 @@ TEST_SUITE("migrate_prefix") {
         CHECK(r.code == 1);
         CHECK(has(r.out, "Refusing: den services are running: dev.den.daemon"));
         CHECK(has(r.out, "--stop-services"));
-        CHECK_FALSE(fs::exists(f.to));
+        CHECK_FALSE(fs::exists(f.to / "Cellar"));
+        CHECK(fs::is_regular_file(f.to / ".den-Cellar-mutation.lock"));
     }
 
     TEST_CASE("e2e: pins fail closed when the index moved past the pin") {
@@ -630,7 +663,8 @@ TEST_SUITE("migrate_prefix") {
         CHECK(r.code == 1);
         CHECK(has(r.out, "blocked    ddd 1.0: pinned at 0.9"));
         CHECK(has(r.out, "Refusing: 1 keg(s) cannot be moved safely"));
-        CHECK_FALSE(fs::exists(f.to));
+        CHECK_FALSE(fs::exists(f.to / "Cellar"));
+        CHECK(fs::is_regular_file(f.to / ".den-Cellar-mutation.lock"));
         CHECK(f.config_prefix() == f.brew.string());
     }
 
@@ -711,6 +745,7 @@ TEST_SUITE("migrate_prefix") {
         CHECK(f.manifest_version("eee") == "1.0");
         CHECK(has(slurp(spec_path), f.to.string() + "/bin:/usr/bin:/bin"));
         CHECK(has(slurp(spec_path), f.to.string() + "/opt/aaa/bin/aaa"));
+        CHECK(has(slurp(spec_path), f.to.string() + "/Cellar/aaa/1.0/bin/aaa"));
         CHECK(has(slurp(den_plist), "<string>" + launchd_path(f.den_home, f.to) + "</string>"));
         CHECK_FALSE(has(slurp(den_plist), "/opt/homebrew/bin"));
         CHECK(slurp(brew_plist) == kBrewPlist);
@@ -758,7 +793,8 @@ TEST_SUITE("migrate_prefix") {
         INFO(refused.out);
         CHECK(refused.code == 1);
         CHECK(has(refused.out, "Refusing: den services are running: mpsvc"));
-        CHECK_FALSE(fs::exists(f.to));
+        CHECK_FALSE(fs::exists(f.to / "Cellar"));
+        CHECK(fs::is_regular_file(f.to / ".den-Cellar-mutation.lock"));
 
         auto moved = f.den("migrate-prefix --apply --stop-services");
         INFO(moved.out);
@@ -776,6 +812,55 @@ TEST_SUITE("migrate_prefix") {
             running = running || (s.name == "mpsvc" && s.running);
         }
         CHECK(running);
+    }
+
+    TEST_CASE("preparation failure restores already stopped services and reports recovery errors") {
+        MpTmp tmp;
+        Legacy f(tmp.path);
+        ScopedEnv h("DEN_HOME", f.den_home.string());
+        ScopedEnv dp("DEN_PREFIX", std::nullopt);
+        ScopedEnv bp("HOMEBREW_PREFIX", f.brew.string());
+        ScopedEnv bc("HOMEBREW_CELLAR", (f.brew / "Cellar").string());
+        const auto cfg = Config::detect();
+        const auto spec = load_spec(cfg, "mpsvc");
+        REQUIRE(spec);
+        REQUIRE(start_service(cfg, *spec));
+        struct Cleanup {
+            const Config& cfg;
+            ~Cleanup() { stop_service(cfg, "mpsvc", 1); }
+        } cleanup{cfg};
+        const auto original = service_status(cfg, "mpsvc");
+        REQUIRE(original);
+        REQUIRE(original->running);
+        FakeDaemon daemon(f.den_home);
+        const auto before = slurp(f.den_home / "manifests/ROOT/manifest.json");
+        MigratePrefixOptions opts;
+        opts.apply = true;
+        opts.stop_services = true;
+        opts.home = f.home;
+        opts.daemon_launchd_ops = [](const fs::path&) -> LaunchdOps {
+            throw UserError("injected launchctl outage");
+        };
+        std::ostringstream output;
+        bool failed = false;
+        try {
+            (void)run_migrate_prefix(cfg, opts, output);
+        } catch (const UserError& e) {
+            failed = true;
+            CHECK(has(e.what(), "service recovery is incomplete"));
+        }
+        CHECK(failed);
+        INFO(output.str());
+        CHECK(has(output.str(), "stopped    service mpsvc"));
+        CHECK(has(output.str(), "started    service mpsvc"));
+        CHECK(has(output.str(), "could not restart dev.den.daemon"));
+        const auto restored = service_status(cfg, "mpsvc");
+        REQUIRE(restored);
+        CHECK(restored->running);
+        CHECK(restored->sup_pid != original->sup_pid);
+        CHECK(slurp(f.den_home / "manifests/ROOT/manifest.json") == before);
+        CHECK_FALSE(fs::exists(migrate_prefix_journal_path(f.den_home)));
+        CHECK_FALSE(fs::exists(f.to / "Cellar"));
     }
 
     TEST_CASE("e2e: each keg pours as its own transaction") {
@@ -899,7 +984,7 @@ TEST_SUITE("migrate_prefix") {
         CHECK_FALSE(has(out, "disk       fff"));
         CHECK(has(out, "7 kegs, 1 drift, 1 pinned, 0 blocked, 1 brew-owned, 0 already moved; 6 "
                        "to reinstall; 1 link into brew-owned kegs; " +
-                           brew + " writes: 0"));
+                           brew + " package writes: 0"));
     }
 
     TEST_CASE("plan blocks a fixed-cellar keg when brew is not installed") {
@@ -1013,7 +1098,8 @@ TEST_SUITE("migrate_prefix") {
         CHECK(r.code == 1);
         CHECK(has(r.out, "Refusing: 1 keg(s) cannot be moved safely"));
         CHECK(has(r.out, "  fff: its bottle only pours into"));
-        CHECK_FALSE(fs::exists(f.to));
+        CHECK_FALSE(fs::exists(f.to / "Cellar"));
+        CHECK(fs::is_regular_file(f.to / ".den-Cellar-mutation.lock"));
         CHECK(tree_snapshot(f.brew) == brew_before);
     }
 }

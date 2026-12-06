@@ -121,6 +121,21 @@ target_link_libraries(den PRIVATE den_lib)
 # --- Tests ---
 enable_testing()
 
+# Real CLI/process journeys run in private homes under the build directory.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME operational_journey
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/verify-operational.py"
+            --binary "$<TARGET_FILE:den>" --root "${CMAKE_BINARY_DIR}")
+set_tests_properties(operational_journey PROPERTIES TIMEOUT 180)
+add_test(NAME concurrent_operations_journey
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/verify-concurrent-operations.py"
+            --binary "$<TARGET_FILE:den>" --root "${CMAKE_BINARY_DIR}/concurrency-journey")
+set_tests_properties(concurrent_operations_journey PROPERTIES TIMEOUT 180)
+add_test(NAME service_upgrade_journey
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/verify-service-upgrades.py"
+            --binary "$<TARGET_FILE:den>" --work-root "${CMAKE_BINARY_DIR}")
+set_tests_properties(service_upgrade_journey PROPERTIES TIMEOUT 180)
+
 # The built binary must report exactly the CMake project version, so a
 # release cut from this tree can never ship a stale `den --version`.
 add_test(

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "store.h"
+#include "../core/operation_lock.h"
 
 #include "../build/macho_scan.h"
 #include "../build/relocate.h"
@@ -537,6 +538,11 @@ std::vector<KeptReference> macho_pinned_kegs(const fs::path& store,
 
 CleanupReport cleanup_kegs(const fs::path& store, const fs::path& den_home, const fs::path& cache,
                            bool dry_run) {
+    HomeMutationLock home_operation(den_home);
+    StoreMutationLock store_operation(store);
+    if (register_store_home(store, den_home))
+        throw UserError("cleanup refused: this Cellar is shared by multiple Den homes; "
+                        "their package references cannot be inferred from this home alone");
     // Versions any environment still resolves to. A keg stays while one env
     // references it, even if another env has moved on.
     std::set<std::string> referenced;

@@ -617,7 +617,7 @@ TEST_CASE("an upgrade pass refuses malformed pending paths and preserves qualifi
     CHECK(state.pending.size() == 5);
 }
 
-TEST_CASE("stop_service kills the service child when the supervisor cannot forward the signal") {
+TEST_CASE("stop_service fails safely while its supervisor cannot process control requests") {
     Tmp tmp("den-hunt-stop-");
     Config cfg;
     cfg.den_home = tmp.path;
@@ -640,7 +640,10 @@ TEST_CASE("stop_service kills the service child when the supervisor cannot forwa
     PidReaper svc_reap{svc_pid};
     REQUIRE(::kill(sup_pid, SIGSTOP) == 0);
     bool stopped = stop_service(cfg, spec.name, 1);
-    CHECK(stopped);
+    CHECK_FALSE(stopped);
+    CHECK(::kill(svc_pid, 0) == 0);
+    REQUIRE(::kill(sup_pid, SIGCONT) == 0);
+    CHECK(stop_service(cfg, spec.name, 2));
     CHECK(::kill(svc_pid, 0) != 0);
     if (::kill(svc_pid, 0) != 0)
         svc_reap.pid = -1;
@@ -660,6 +663,31 @@ TEST_CASE("stop_service does not signal a pid that is not holding the supervisor
     bool stopped = stop_service(cfg, "planted", 2);
     CHECK(::kill(sleeper, 0) == 0);
     (void)stopped;
+}
+
+TEST_CASE("stop_service refuses an unclean supervisor record without a live child record") {
+    Tmp tmp("den-hunt-unclean-supervisor-");
+    Config cfg;
+    cfg.den_home = tmp.path;
+    // A reaped process gives us a genuinely exited PID without guessing one.
+    const pid_t exited = ::fork();
+    REQUIRE(exited >= 0);
+    if (exited == 0)
+        ::_exit(0);
+    int status = 0;
+    REQUIRE(::waitpid(exited, &status, 0) == exited);
+    const auto dir = tmp.path / "services" / "unclean";
+    const auto record = std::to_string(exited) + "\n";
+    write_bytes(dir / "sup.pid", record);
+    CHECK_FALSE(stop_service(cfg, "unclean", 0));
+    CHECK(slurp(dir / "sup.pid") == record);
+    CHECK_FALSE(fs::exists(dir / "pid"));
+    // A stale child record is equally inconclusive: a newer child could have
+    // been forked just before the supervisor crashed while publishing its PID.
+    write_bytes(dir / "pid", record);
+    CHECK_FALSE(stop_service(cfg, "unclean", 0));
+    CHECK(slurp(dir / "sup.pid") == record);
+    CHECK(slurp(dir / "pid") == record);
 }
 
 TEST_CASE("stop_service does not signal an unverified child after supervisor exit") {

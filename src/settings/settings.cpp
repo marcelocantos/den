@@ -6,6 +6,8 @@
 #include <spdlog/spdlog.h>
 
 #include <cerrno>
+#include <charconv>
+#include <cmath>
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
@@ -329,6 +331,19 @@ void set_setting(const fs::path& den_home, const std::string& key, const std::st
 
     const std::string& leaf = parts.back();
 
+    // The schema, rather than an old on-disk value, determines this type.
+    // In particular, repair the string values emitted by older `den set`.
+    if (key == "daemon.interval_secs") {
+        uint64_t interval = 0;
+        const auto [end, error] =
+            std::from_chars(value.data(), value.data() + value.size(), interval);
+        if (error != std::errc{} || end != value.data() + value.size() || interval == 0)
+            throw std::invalid_argument("expected a positive unsigned integer for key: " + key);
+        (*cur)[leaf] = interval;
+        save_json_atomic(den_home, j);
+        return;
+    }
+
     // Known boolean keys always store JSON booleans (not "true"/"false" strings).
     // Without this, first-time `den set daemon.auto_upgrade true` wrote a string
     // that from_json ignored, so the daemon kept the default false.
@@ -356,26 +371,32 @@ void set_setting(const fs::path& den_home, const std::string& key, const std::st
     if (cur->contains(leaf)) {
         const nlohmann::json& existing = (*cur)[leaf];
         if (existing.is_number_unsigned()) {
-            try {
-                (*cur)[leaf] = static_cast<uint64_t>(std::stoull(value));
-            } catch (...) {
+            uint64_t number = 0;
+            const auto [end, error] =
+                std::from_chars(value.data(), value.data() + value.size(), number);
+            if (error != std::errc{} || end != value.data() + value.size())
                 throw std::invalid_argument("expected unsigned integer for key: " + key);
-            }
+            (*cur)[leaf] = number;
             save_json_atomic(den_home, j);
             return;
         }
         if (existing.is_number_integer()) {
-            try {
-                (*cur)[leaf] = std::stoll(value);
-            } catch (...) {
+            int64_t number = 0;
+            const auto [end, error] =
+                std::from_chars(value.data(), value.data() + value.size(), number);
+            if (error != std::errc{} || end != value.data() + value.size())
                 throw std::invalid_argument("expected integer for key: " + key);
-            }
+            (*cur)[leaf] = number;
             save_json_atomic(den_home, j);
             return;
         }
         if (existing.is_number_float()) {
             try {
-                (*cur)[leaf] = std::stod(value);
+                size_t end = 0;
+                double number = std::stod(value, &end);
+                if (end != value.size() || !std::isfinite(number))
+                    throw std::invalid_argument("invalid number");
+                (*cur)[leaf] = number;
             } catch (...) {
                 throw std::invalid_argument("expected number for key: " + key);
             }

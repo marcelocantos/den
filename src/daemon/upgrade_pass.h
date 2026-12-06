@@ -76,10 +76,15 @@ struct UpgradeDisabled : std::runtime_error {
 // every upgrade back (fail closed) and records the error in state.errors.
 //
 // `apply`, when set, performs the physical upgrade (pour + manifest) for a
-// not-in-use package. If it throws, the package stays pending, the error is
+// not-in-use package. An explicit service policy can instead authorize a
+// stop-and-recheck transaction; `index` supplies the same runtime dependency
+// graph used by the transaction, so library upgrades reach their service.
+// Unknown in-use inspection never admits that exception.
+// If it throws, the package stays pending, the error is
 // appended to state.errors, and nothing is logged as applied.
 UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_home,
                                    DaemonState& state,
-                                   const std::function<void(const PendingUpgrade&)>& apply = {});
+                                   const std::function<void(const PendingUpgrade&)>& apply = {},
+                                   const PackageIndex* index = nullptr);
 
 } // namespace den

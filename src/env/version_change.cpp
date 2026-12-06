@@ -4,9 +4,14 @@
 #include "version_change.h"
 
 #include "../build/linkage_scan.h"
+#include "../core/error.h"
+#include "../core/operation_lock.h"
 #include "../core/version.h"
+#include "../daemon/inuse.h"
+#include "../daemon/upgrade_pass.h"
 #include "../store/pins.h"
 #include "../store/store.h"
+#include "../supervisor/supervisor.h"
 #include "manifest.h"
 
 #include <spdlog/spdlog.h>
@@ -361,21 +366,37 @@ unverified_linkage(const Config& config, PackageProvider& provider, const Packag
 
 } // namespace
 
-VersionChangeResult apply_version_changes(const Config& config, PackageProvider& provider,
-                                          const PackageIndex* idx,
-                                          std::vector<VersionChange> changes,
-                                          const VersionChangeOptions& opts) {
+struct VersionChangePlan {
+    std::vector<VersionChange> changes;
+    std::vector<std::vector<size_t>> brought_by;
+    size_t requested = 0;
     VersionChangeResult result;
+};
+
+static VersionChangePlan plan_version_changes(const Config& config, const PackageIndex* idx,
+                                              const std::string& provider,
+                                              std::vector<VersionChange> changes,
+                                              const VersionChangeOptions& opts) {
+    VersionChangePlan plan;
+    plan.requested = changes.size();
+    plan.changes = std::move(changes);
+    plan.brought_by.resize(plan.changes.size());
+    if (opts.upgrade_dependents && idx)
+        add_revision_bumped_dependents(config, *idx, provider, plan.changes, plan.brought_by, opts,
+                                       plan.result);
+    return plan;
+}
+
+static VersionChangeResult
+apply_version_changes_impl(const Config& config, PackageProvider& provider, const PackageIndex* idx,
+                           VersionChangePlan plan, const VersionChangeOptions& opts) {
+    auto result = std::move(plan.result);
+    auto& changes = plan.changes;
+    auto& brought_by = plan.brought_by;
+    const auto requested = plan.requested;
     const auto active = active_env_path(config.den_home);
     const auto pname = std::string(provider.provider_name());
 
-    // Dependents that have to move with the batch join it before anything
-    // is written, so the whole set is one transaction.
-    std::vector<std::vector<size_t>> brought_by(changes.size());
-    const size_t requested = changes.size();
-    if (opts.upgrade_dependents && idx) {
-        add_revision_bumped_dependents(config, *idx, pname, changes, brought_by, opts, result);
-    }
     if (opts.refused_dependent_holds_batch && !result.refused_dependents.empty()) {
         SPDLOG_INFO("holding batch: {} dependent(s) refused", result.refused_dependents.size());
         return result;
@@ -599,6 +620,158 @@ VersionChangeResult apply_version_changes(const Config& config, PackageProvider&
         }
     }
     return result;
+}
+
+VersionChangeResult apply_version_changes(const Config& config, PackageProvider& provider,
+                                          const PackageIndex* idx,
+                                          std::vector<VersionChange> changes,
+                                          const VersionChangeOptions& opts) {
+    HomeMutationLock home_lock(config.den_home);
+    StoreMutationLock store_lock(config.store);
+    auto plan = plan_version_changes(config, idx, std::string(provider.provider_name()),
+                                     std::move(changes), opts);
+    if (opts.plan_only || provider.provider_name() != "homebrew" ||
+        (opts.refused_dependent_holds_batch && !plan.result.refused_dependents.empty()))
+        return apply_version_changes_impl(config, provider, idx, std::move(plan), opts);
+    auto batch = plan.changes;
+    for (auto& c : batch)
+        if (c.to.empty() && idx)
+            if (const auto* p = idx->find(c.name))
+                c.to = p->version;
+    std::vector<ServiceSpec> services;
+    for (const auto& status : list_services(config)) {
+        if (!status.running)
+            continue; // preserve stopped services
+        auto spec = load_spec(config, status.name);
+        if (!spec)
+            continue; // unknown ownership never authorizes a restart
+        bool affected = false;
+        for (const auto& c : batch)
+            affected |= !c.from.empty() && c.from != c.to &&
+                        service_affected_by_package(*spec, c.name, idx);
+        if (!affected)
+            continue;
+        if (!spec->upgrade_restart || spec->health_argv.empty())
+            throw UpgradeDeferred("service " + spec->name +
+                                  " requires explicit upgrade restart policy");
+        services.push_back(*spec);
+    }
+    auto require_quiescence = [&] {
+        std::string dependents;
+        for (size_t i = 0; i < batch.size(); ++i) {
+            const auto& c = batch[i];
+            if (c.from.empty() || c.from == c.to)
+                continue;
+            const auto probe =
+                files_in_use_under(package_path(config.store, keg_name(c.name), c.from)).probe;
+            if (probe == InUseProbe::NotInUse)
+                continue;
+            if (i < plan.requested)
+                throw UpgradeDeferred("files still in use or inspection incomplete: " + c.name +
+                                      " " + c.from);
+            dependents += (dependents.empty() ? "" : ", ") + c.name + " " + c.from;
+            if (probe == InUseProbe::Unknown)
+                dependents += " (inspection incomplete)";
+        }
+        if (!dependents.empty())
+            throw UpgradeDeferred("dependent in use: " + dependents);
+    };
+    if (services.empty()) {
+        require_quiescence();
+        return apply_version_changes_impl(config, provider, idx, std::move(plan), opts);
+    }
+
+    // Snapshot the entire batch before a provider can change opt links. New
+    // kegs are retained on health failure; only selected versions roll back.
+    const auto active = active_env_path(config.den_home);
+    const auto before = read_manifest(config.den_home, active);
+    const auto opt_dir = config.store.parent_path() / "opt";
+    const auto opt_before = read_opt_links(opt_dir);
+    std::vector<ServiceSpec> stopped;
+    auto restore_services = [&] {
+        bool restored = true;
+        for (auto it = stopped.rbegin(); it != stopped.rend(); ++it) {
+            const auto& spec = *it;
+            try {
+                save_spec(config, spec);
+                if (start_service(config, spec) && service_healthy(config, spec))
+                    continue;
+            } catch (const std::exception& error) {
+                SPDLOG_ERROR("service recovery: {}", error.what());
+            }
+            {
+                SPDLOG_ERROR("upgrade rollback: service {} did not recover", spec.name);
+                restored = false;
+            }
+        }
+        return restored;
+    };
+    try {
+        std::vector<std::string> names;
+        for (const auto& spec : services)
+            names.push_back(spec.name);
+        // Dependency ordering is established by stop_services_ordered; track
+        // each successful stop so an interrupted preparation restores it.
+        for (const auto& name : topo_stop_order(config, names)) {
+            const auto it = std::find_if(services.begin(), services.end(),
+                                         [&](const auto& spec) { return spec.name == name; });
+            if (!stop_service(config, name))
+                throw UserError("could not stop service " + name + "; upgrade was not started");
+            stopped.push_back(*it);
+        }
+        // Recheck real open files AFTER stopping only the permitted services.
+        // Other users of a library/binary, or incomplete inspection, still hold.
+        require_quiescence();
+    } catch (...) {
+        if (!restore_services())
+            throw UserError("service preparation failed and original service recovery failed");
+        throw;
+    }
+    // Start dependencies before their dependents.
+    VersionChangeResult result;
+    std::vector<std::string> started;
+    try {
+        result = apply_version_changes_impl(config, provider, idx, std::move(plan), opts);
+        for (auto it = stopped.rbegin(); it != stopped.rend(); ++it) {
+            auto next = *it;
+            for (const auto& c : result.applied) {
+                if (c.from.empty() || c.from == c.to)
+                    continue;
+                const auto from = package_path(config.store, keg_name(c.name), c.from).string();
+                const auto to = package_path(config.store, keg_name(c.name), c.to).string();
+                auto relocate = [&](std::string& value) {
+                    if (value == from || value.starts_with(from + "/"))
+                        value.replace(0, from.size(), to);
+                };
+                for (auto& arg : next.argv)
+                    relocate(arg);
+                for (auto& arg : next.health_argv)
+                    relocate(arg);
+                relocate(next.working_dir);
+            }
+            started.push_back(next.name);
+            if (!start_service(config, next))
+                throw UserError("replacement service did not start: " + next.name);
+            if (!service_healthy(config, next))
+                throw UserError("replacement service failed its readiness probe: " + next.name);
+        }
+        return result;
+    } catch (const std::exception& error) {
+        for (auto it = started.rbegin(); it != started.rend(); ++it)
+            if (!stop_service(config, *it))
+                throw UserError("upgrade failed; replacement service could not be stopped; "
+                                "refusing rollback under it: " +
+                                *it);
+        with_manifest(config.den_home, active, [&](Manifest& manifest) { manifest = before; });
+        restore_opt_links(opt_dir, opt_before, [](const std::string&) { return false; });
+        const auto restored =
+            materialise_checked(config.den_home, config.store, active, idx, opts.link_opts);
+        if (!restored.conflicts.empty() || !restore_services())
+            throw UserError(std::string("upgrade failed and rollback needs attention: ") +
+                            error.what());
+        throw UserError(std::string("upgrade rolled back; original services restored: ") +
+                        error.what());
+    }
 }
 
 std::string describe_rollback(const fs::path& prefix, const RolledBackChange& rb,

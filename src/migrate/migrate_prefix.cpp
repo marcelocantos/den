@@ -6,6 +6,7 @@
 #include "../build/macho_scan.h"
 #include "../cask/cask.h"
 #include "../core/error.h"
+#include "../core/operation_lock.h"
 #include "../core/version.h"
 #include "../daemon/daemon.h"
 #include "../env/environment.h"
@@ -26,6 +27,7 @@
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
+#include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
 
@@ -100,6 +102,24 @@ fs::path normalised(const fs::path& p) {
     return (ec ? fs::absolute(p) : w).lexically_normal();
 }
 
+// Lock metadata is created before planning a mutating migration. It is not
+// a package or a previous migration and must not make a fresh target appear
+// occupied. Ignore precisely the validated lock we own, nothing else.
+bool empty_migration_target(const fs::path& prefix) {
+    if (!fs::exists(prefix))
+        return true;
+    if (!fs::is_directory(prefix))
+        return false;
+    const auto lock = store_mutation_lock_path(prefix / "Cellar");
+    for (const auto& entry : fs::directory_iterator(prefix)) {
+        struct stat st{};
+        if (entry.path() != lock || ::lstat(entry.path().c_str(), &st) != 0 ||
+            !S_ISREG(st.st_mode) || st.st_uid != ::geteuid())
+            return false;
+    }
+    return true;
+}
+
 std::string read_text(const fs::path& p) {
     std::ifstream f(p, std::ios::binary);
     std::stringstream ss;
@@ -171,7 +191,8 @@ std::vector<std::string> spec_names(const Config& cfg) {
 }
 
 bool spec_changes(const ServiceSpec& a, const ServiceSpec& b) {
-    return a.argv != b.argv || a.env != b.env || a.working_dir != b.working_dir;
+    return a.argv != b.argv || a.env != b.env || a.working_dir != b.working_dir ||
+           a.health_argv != b.health_argv;
 }
 
 int count_den_init_lines(const fs::path& rc) {
@@ -394,6 +415,9 @@ struct Stopped {
     bool daemon_launchd = false;
 };
 
+bool restart_stopped(const Config& cfg, const Stopped& s, const MigratePrefixOptions& opts,
+                     std::ostream& out);
+
 Stopped stop_running(const Config& cfg, const RunningSet& running, const MigratePrefixOptions& opts,
                      std::ostream& out) {
     Stopped s;
@@ -408,63 +432,83 @@ Stopped stop_running(const Config& cfg, const RunningSet& running, const Migrate
                             "changed");
         }
     }
-    if (!running.services.empty()) {
-        const auto stopped = stop_services_ordered(cfg, running.services);
-        bool all = true;
-        for (const auto& name : running.services) {
-            if (std::find(stopped.begin(), stopped.end(), name) != stopped.end()) {
+    try {
+        // Record each successful stop immediately, so a later refusal or
+        // exception cannot lose the list needed to undo preparation.
+        for (const auto& name : topo_stop_order(cfg, running.services)) {
+            if (stop_service(cfg, name)) {
                 s.services.push_back(name);
                 out << "stopped    service " << name << "\n";
             } else {
-                all = false;
+                throw UserError("could not stop service " + name + " before migrating");
             }
         }
-        if (!all) {
-            throw UserError("could not stop service(s) before migrating; nothing was changed");
+        if (running.daemon) {
+            const auto plist = daemon_plist_path(opts.home);
+            std::error_code ec;
+            if (fs::is_regular_file(plist, ec)) {
+                // Even if bootout reports an error, it may already have
+                // unloaded the job. Recovery must restore its registration.
+                s.daemon_launchd = true;
+                s.daemon = true;
+                bootout_migrated_daemon(daemon_ops(opts, plist));
+            } else {
+                stop_daemon(cfg);
+            }
+            for (int i = 0; i < 100 && is_daemon_running(cfg); ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+            if (is_daemon_running(cfg))
+                throw UserError("the den daemon did not stop");
+            s.daemon = true;
+            out << "stopped    dev.den.daemon\n";
         }
-    }
-    if (running.daemon) {
-        const auto plist = daemon_plist_path(opts.home);
-        std::error_code ec;
-        if (fs::is_regular_file(plist, ec)) {
-            bootout_migrated_daemon(daemon_ops(opts, plist));
-            s.daemon_launchd = true;
-        } else {
-            stop_daemon(cfg);
-        }
-        for (int i = 0; i < 100 && is_daemon_running(cfg); ++i) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        }
-        if (is_daemon_running(cfg)) {
-            throw UserError("the den daemon did not stop; nothing was changed");
-        }
-        s.daemon = true;
-        out << "stopped    dev.den.daemon\n";
+    } catch (const std::exception& e) {
+        out << "migration preparation failed; restoring services stopped so far\n";
+        const bool recovered = restart_stopped(cfg, s, opts, out);
+        throw UserError(std::string(e.what()) + "; package state was not changed; " +
+                        (recovered ? "stopped services were restored"
+                                   : "service recovery is incomplete; see recovery warnings"));
     }
     return s;
 }
 
-void restart_stopped(const Config& cfg, const Stopped& s, const MigratePrefixOptions& opts,
+bool restart_stopped(const Config& cfg, const Stopped& s, const MigratePrefixOptions& opts,
                      std::ostream& out) {
-    for (const auto& name : s.services) {
-        auto spec = resolve_service_spec(cfg, name);
-        if (!spec) {
-            spec = load_spec(cfg, name);
+    bool recovered = true;
+    for (auto name = s.services.rbegin(); name != s.services.rend(); ++name) {
+        try {
+            auto spec = resolve_service_spec(cfg, *name);
+            if (!spec)
+                spec = load_spec(cfg, *name);
+            if (spec && start_service(cfg, *spec)) {
+                out << "started    service " << *name << "\n";
+                continue;
+            }
+        } catch (const std::exception& e) {
+            out << "warning: restart " << *name << ": " << e.what() << "\n";
         }
-        if (spec && start_service(cfg, *spec)) {
-            out << "started    service " << name << "\n";
-        } else {
-            out << "warning: could not restart service " << name << "; run `den services start "
-                << name << "`\n";
-        }
+        recovered = false;
+        out << "warning: could not restart service " << *name << "; run `den services start "
+            << *name << "`\n";
     }
     if (s.daemon) {
         if (s.daemon_launchd) {
-            (void)restart_migrated_daemon(daemon_ops(opts, daemon_plist_path(opts.home)), out);
+            try {
+                if (!restart_migrated_daemon(daemon_ops(opts, daemon_plist_path(opts.home)), out))
+                    recovered = false;
+            } catch (const std::exception& e) {
+                out << "warning: could not restart dev.den.daemon: " << e.what()
+                    << "; run `den daemon install`\n";
+                recovered = false;
+            }
         } else {
-            out << "note: the den daemon was stopped; start it again with `den daemon run`\n";
+            out << "warning: the unsupervised den daemon remains stopped; start it again with "
+                   "`den daemon run`\n";
+            recovered = false;
         }
     }
+    return recovered;
 }
 
 } // namespace
@@ -746,6 +790,9 @@ std::string rebase_prefix_paths(const std::string& s, const fs::path& from, cons
 ServiceSpec rebase_service_spec(const ServiceSpec& spec, const fs::path& from, const fs::path& to) {
     ServiceSpec out = spec;
     for (auto& a : out.argv) {
+        a = rebase_prefix_paths(a, from, to);
+    }
+    for (auto& a : out.health_argv) {
         a = rebase_prefix_paths(a, from, to);
     }
     for (auto& [k, v] : out.env) {
@@ -1248,7 +1295,7 @@ void print_migrate_prefix_plan(std::ostream& out, const MigratePrefixPlan& plan)
     if (brew_linked) {
         out << "; " << brew_linked << " link into brew-owned kegs";
     }
-    out << "; " << plan.from.string() << " writes: 0\n";
+    out << "; " << plan.from.string() << " package writes: 0 (Den lock metadata is separate)\n";
 }
 
 // ---- Run ----------------------------------------------------------------------
@@ -1414,17 +1461,23 @@ int run_rollback(const Config& cfg, const MigratePrefixOptions& opts, std::ostre
 } // namespace
 
 int run_migrate_prefix(const Config& cfg, const MigratePrefixOptions& opts, std::ostream& out) {
+    HomeMutationLock home_operation(cfg.den_home);
     if (const char* dp = std::getenv("DEN_PREFIX"); dp && *dp) {
         out << "DEN_PREFIX is set (" << dp
             << "), and it overrides the prefix migrate-prefix would switch to. Unset it "
                "first.\n";
         return 1;
     }
+    auto journal = read_migrate_prefix_journal(cfg.den_home);
     if (opts.rollback) {
+        if (!journal)
+            return run_rollback(cfg, opts, out);
+        if (!fs::path(journal->from).is_absolute() || !fs::path(journal->to).is_absolute())
+            throw UserError("migration journal must name absolute source and destination prefixes");
+        StoreMutationLocks stores(
+            {cfg.store, fs::path(journal->from) / "Cellar", fs::path(journal->to) / "Cellar"});
         return run_rollback(cfg, opts, out);
     }
-
-    auto journal = read_migrate_prefix_journal(cfg.den_home);
     const bool journal_open = journal && journal->phase != "rolled_back";
     fs::path to = !opts.to.empty() ? normalised(opts.to)
                   : journal_open   ? fs::path(journal->to)
@@ -1456,9 +1509,25 @@ int run_migrate_prefix(const Config& cfg, const MigratePrefixOptions& opts, std:
             << cfg.homebrew_prefix.string() << "). Pick a folder of den's own.\n";
         return 1;
     }
+    if (!journal_open && !empty_migration_target(to) && !(journal && journal->to == to.string())) {
+        out << "Refusing: " << to.string()
+            << " already exists and is not empty, and no earlier migrate-prefix run "
+               "created it.\n";
+        return 1;
+    }
+    // CLI dispatch holds only the home lock for this command. Lock every
+    // participating store in canonical order before plans, crash recovery,
+    // pours, links or rollback can touch them. Read-only plans do not create
+    // destination metadata or claim to be coherent transaction snapshots.
+    std::unique_ptr<StoreMutationLocks> stores;
+    if (opts.apply || opts.resume) {
+        if (!from.is_absolute() || !to.is_absolute())
+            throw UserError("migration requires absolute source and destination prefixes");
+        stores = std::make_unique<StoreMutationLocks>(
+            std::vector<fs::path>{cfg.store, from / "Cellar", to / "Cellar"});
+    }
     std::error_code ec;
-    if (!journal_open && fs::is_directory(to, ec) && !fs::is_empty(to, ec) &&
-        !(journal && journal->to == to.string())) {
+    if (!journal_open && !empty_migration_target(to) && !(journal && journal->to == to.string())) {
         out << "Refusing: " << to.string()
             << " already exists and is not empty, and no earlier migrate-prefix run "
                "created it.\n";
@@ -1758,7 +1827,7 @@ int run_migrate_prefix(const Config& cfg, const MigratePrefixOptions& opts, std:
         phase = "finish";
         finish_after_switch(cfg_to, idx, opts.home, from, j, out);
         out << "\nMoved: den now uses " << to.string() << ". " << from.string()
-            << " was not written; brew keeps everything it owns there.\n";
+            << " keeps its package contents unchanged (only Den lock metadata was added).\n";
     } catch (const std::exception& e) {
         j.failed.push_back(phase + (item.empty() ? "" : ": " + item) + ": " + e.what());
         write_migrate_prefix_journal(cfg.den_home, j);

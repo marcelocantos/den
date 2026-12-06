@@ -9,6 +9,7 @@
 #include "../store/link.h"
 #include "../store/pins.h"
 #include "../store/store.h"
+#include "../supervisor/supervisor.h"
 #include "inuse.h"
 
 #include <spdlog/spdlog.h>
@@ -61,7 +62,8 @@ void record_disabled_block(DaemonState& state, const DisabledBlocked& b) {
 
 UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_home,
                                    DaemonState& state,
-                                   const std::function<void(const PendingUpgrade&)>& apply) {
+                                   const std::function<void(const PendingUpgrade&)>& apply,
+                                   const PackageIndex* index) {
     UpgradePassResult result;
 
     // Work on a snapshot of the pending list; we rebuild state.pending from
@@ -114,7 +116,12 @@ UpgradePassResult run_upgrade_pass(const fs::path& cellar, const fs::path& den_h
         }
 
         const FilesInUse held = files_in_use_under(installed_keg);
-        if (held.probe != InUseProbe::NotInUse) {
+        Config service_config;
+        service_config.den_home = den_home;
+        service_config.store = cellar;
+        const bool service_attempt = apply && held.probe == InUseProbe::InUse &&
+                                     service_upgrade_authorized(service_config, pu.name, index);
+        if (held.probe != InUseProbe::NotInUse && !service_attempt) {
             const char* reason =
                 held.probe == InUseProbe::InUse ? "binary in use" : "in-use check did not run";
             DeferredUpgrade du{pu.name, pu.installed, pu.available, reason};

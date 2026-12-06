@@ -5,7 +5,10 @@
 #include "plist_import.h"
 
 #include "../core/error.h"
+#include "../core/operation_lock.h"
 #include "../core/path_component.h"
+#include "../index/package.h"
+#include "../store/link.h"
 #include "../store/store.h"
 
 #include <nlohmann/json.hpp>
@@ -22,8 +25,10 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -48,6 +53,16 @@ constexpr uint32_t BACKOFF_CAP_MS = 60000;
 // ---- Signals --------------------------------------------------------------
 
 volatile sig_atomic_t g_stop = 0;
+int control_fd = -1;
+uint32_t child_stop_ms = 10000;
+
+void check_stop_request() {
+    uint32_t timeout = 0;
+    if (control_fd >= 0 && ::read(control_fd, &timeout, sizeof(timeout)) == sizeof(timeout)) {
+        child_stop_ms = std::min(timeout, uint32_t{60000});
+        g_stop = 1;
+    }
+}
 
 void supervisor_sigterm(int /*sig*/) {
     g_stop = 1;
@@ -69,6 +84,7 @@ void sleep_ms(uint32_t ms) {
 bool sleep_with_interrupt(uint32_t ms) {
     uint32_t step = 50;
     for (uint32_t i = 0; i < ms; i += step) {
+        check_stop_request();
         if (g_stop)
             return true;
         sleep_ms(std::min(step, ms - i));
@@ -277,6 +293,23 @@ std::optional<ServiceSpec> load_spec(const Config& config, const std::string& na
                     spec.depends_on.push_back(v.get<std::string>());
             }
         }
+        if (spec.name != name)
+            return std::nullopt;
+        if (j.contains("upgrade")) {
+            const auto& u = j.at("upgrade");
+            spec.upgrade_package = u.at("package").get<std::string>();
+            if (!is_valid_package_name(spec.upgrade_package))
+                return std::nullopt;
+            const auto policy = u.at("policy").get<std::string>();
+            if (policy != "restart" && policy != "defer")
+                return std::nullopt;
+            spec.upgrade_restart = policy == "restart";
+            spec.health_argv = u.at("health_argv").get<std::vector<std::string>>();
+            spec.health_timeout_secs = u.value("timeout_secs", uint32_t{10});
+            if (spec.health_timeout_secs == 0 || spec.health_timeout_secs > 60 ||
+                (spec.upgrade_restart && spec.health_argv.empty()))
+                return std::nullopt;
+        }
         if (spec.argv.empty())
             return std::nullopt;
         return spec;
@@ -297,6 +330,11 @@ void save_spec(const Config& config, const ServiceSpec& spec) {
     j["working_dir"] = spec.working_dir;
     j["restart"] = restart_policy_to_string(spec.restart);
     j["depends_on"] = spec.depends_on;
+    if (!spec.upgrade_package.empty())
+        j["upgrade"] = {{"package", spec.upgrade_package},
+                        {"policy", spec.upgrade_restart ? "restart" : "defer"},
+                        {"health_argv", spec.health_argv},
+                        {"timeout_secs", spec.health_timeout_secs}};
 
     std::error_code ec;
     fs::create_directories(service_dir(config, spec.name), ec);
@@ -365,7 +403,7 @@ std::vector<ServiceStatus> list_services(const Config& config) {
 
 // ---- Supervisor inner loop (runs in the orphaned grandchild) --------------
 
-int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
+static int run_supervisor_loop_impl(const Config& config, const ServiceSpec& spec, int* exit_lock) {
     auto dir = service_dir(config, spec.name);
     std::error_code ec;
     fs::create_directories(dir, ec);
@@ -405,6 +443,17 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
     std::string pid_str = std::to_string(::getpid()) + "\n";
     (void)::write(sup_fd, pid_str.c_str(), pid_str.size());
 
+    // A private control channel lets the owning supervisor stop its own
+    // unreaped child. No client ever signals a PID read from a file.
+    const auto control = dir / "control";
+    fs::remove(control, ec);
+    if (::mkfifo(control.c_str(), 0600) != 0 ||
+        (control_fd = ::open(control.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC)) < 0) {
+        ::ftruncate(sup_fd, 0);
+        ::close(sup_fd);
+        return 1;
+    }
+    g_stop = 0;
     // chdir: working_dir if set, else /.
     if (!spec.working_dir.empty()) {
         if (::chdir(spec.working_dir.c_str()) != 0)
@@ -413,6 +462,19 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
         (void)::chdir("/");
     }
 
+    // Own every child until waitpid reaps it; inherited SIG_IGN or
+    // SA_NOCLDWAIT would otherwise permit PID reuse before escalation.
+    struct sigaction child_action{};
+    child_action.sa_handler = SIG_DFL;
+    sigemptyset(&child_action.sa_mask);
+    if (::sigaction(SIGCHLD, &child_action, nullptr) != 0) {
+        ::close(control_fd);
+        control_fd = -1;
+        fs::remove(control, ec);
+        ::ftruncate(sup_fd, 0);
+        ::close(sup_fd);
+        return 1;
+    }
     // SIGTERM handler.
     struct sigaction sa{};
     sa.sa_handler = supervisor_sigterm;
@@ -429,6 +491,7 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
 
     uint32_t backoff_ms = BACKOFF_INITIAL_MS;
     int exit_code = 0;
+    bool child_unverified = false;
 
     while (!g_stop) {
         // ---- Spawn service child ----
@@ -441,6 +504,7 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
         }
         if (svc == 0) {
             ::close(sup_fd);
+            ::close(control_fd);
             // Child: reset signal handlers, apply env, exec.
             ::signal(SIGTERM, SIG_DFL);
             ::signal(SIGINT, SIG_DFL);
@@ -466,21 +530,31 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
         int status = 0;
         bool reaped = false;
         while (!reaped) {
+            check_stop_request();
             if (g_stop) {
                 // Forward TERM to service; wait up to 10s; then KILL.
                 ::kill(svc, SIGTERM);
-                for (int i = 0; i < 100; ++i) {
+                for (uint32_t waited = 0; waited < child_stop_ms;
+                     waited += MONITOR_POLL_INTERVAL_MS) {
                     pid_t r = ::waitpid(svc, &status, WNOHANG);
                     if (r == svc) {
                         reaped = true;
                         break;
                     }
-                    sleep_ms(100);
+                    if (r < 0 && errno != EINTR) {
+                        child_unverified = true;
+                        break;
+                    }
+                    sleep_ms(MONITOR_POLL_INTERVAL_MS);
                 }
-                if (!reaped) {
+                if (!reaped && !child_unverified) {
                     ::kill(svc, SIGKILL);
-                    ::waitpid(svc, &status, 0);
-                    reaped = true;
+                    pid_t r;
+                    do {
+                        r = ::waitpid(svc, &status, 0);
+                    } while (r < 0 && errno == EINTR);
+                    reaped = r == svc;
+                    child_unverified = !reaped;
                 }
                 break;
             }
@@ -492,12 +566,18 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
             if (r < 0 && errno != EINTR) {
                 SPDLOG_WARN("supervisor: waitpid failed for {}: {}", spec.name,
                             std::strerror(errno));
-                reaped = true;
+                child_unverified = true;
                 break;
             }
             sleep_ms(MONITOR_POLL_INTERVAL_MS);
         }
 
+        if (child_unverified) {
+            // Preserve the PID evidence and fail closed; never signal an
+            // identity that waitpid can no longer corroborate.
+            exit_code = 1;
+            break;
+        }
         // Service has exited (or we're stopping). Clear service PID.
         std::error_code rmec;
         fs::remove(svc_pid_path(config, spec.name), rmec);
@@ -542,11 +622,24 @@ int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
 
     // Cleanup.
     std::error_code rmec;
-    fs::remove(svc_pid_path(config, spec.name), rmec);
-    ::flock(sup_fd, LOCK_UN);
-    ::close(sup_fd);
-    fs::remove(sup_path, rmec);
+    if (!child_unverified)
+        fs::remove(svc_pid_path(config, spec.name), rmec);
+    ::close(control_fd);
+    control_fd = -1;
+    fs::remove(control, rmec);
+    // An empty stable PID file certifies that this supervisor verified its
+    // child was reaped. Preserve crash/ownership-loss evidence otherwise.
+    if (!child_unverified)
+        ::ftruncate(sup_fd, 0);
+    if (exit_lock)
+        *exit_lock = sup_fd; // detached process keeps ownership until _exit
+    else
+        ::close(sup_fd);
     return exit_code;
+}
+
+int run_supervisor_loop(const Config& config, const ServiceSpec& spec) {
+    return run_supervisor_loop_impl(config, spec, nullptr);
 }
 
 // ---- Public API: start ----------------------------------------------------
@@ -563,12 +656,17 @@ bool start_service(const Config& config, const ServiceSpec& spec) {
         }
     }
     // Remove stale pid files.
-    fs::remove(sup_pid_path(config, spec.name), ec);
+    // Never unlink the supervisor lock inode.
     fs::remove(svc_pid_path(config, spec.name), ec);
 
     // Persist spec.
     save_spec(config, spec);
 
+    // Detached supervisors must not inherit maintenance/transaction locks.
+    // Capture the descriptor limit before fork; only stdio is needed below.
+    const long descriptor_limit = ::sysconf(_SC_OPEN_MAX);
+    if (descriptor_limit < 0)
+        return false;
     // ---- Double-fork dance ----
     pid_t mid = ::fork();
     if (mid < 0) {
@@ -576,6 +674,9 @@ bool start_service(const Config& config, const ServiceSpec& spec) {
         return false;
     }
     if (mid == 0) {
+        release_operation_locks_after_fork();
+        for (int fd = STDERR_FILENO + 1; fd < descriptor_limit; ++fd)
+            ::close(fd);
         // Intermediate child.
         if (::setsid() < 0)
             ::_exit(1);
@@ -585,7 +686,8 @@ bool start_service(const Config& config, const ServiceSpec& spec) {
         if (grand > 0)
             ::_exit(0);
         // Grandchild: become the supervisor.
-        int rc = run_supervisor_loop(config, spec);
+        int exit_lock = -1;
+        int rc = run_supervisor_loop_impl(config, spec, &exit_lock);
         ::_exit(rc);
     }
 
@@ -597,7 +699,7 @@ bool start_service(const Config& config, const ServiceSpec& spec) {
     auto sup_path = sup_pid_path(config, spec.name);
     for (uint32_t waited = 0; waited < START_POLL_TIMEOUT_MS; waited += START_POLL_INTERVAL_MS) {
         if (auto pid = read_pid_file(sup_path)) {
-            if (pid_alive(*pid))
+            if (pid_alive(*pid) && fs::exists(service_dir(config, spec.name) / "control"))
                 return true;
         }
         sleep_ms(START_POLL_INTERVAL_MS);
@@ -614,7 +716,7 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
 
     auto remove_pid_files = [&]() {
         std::error_code ec;
-        fs::remove(sup_path, ec);
+        // Preserve the stable lock inode.
         fs::remove(svc_path, ec);
     };
     auto child_alive = [&]() {
@@ -622,7 +724,19 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
             return pid_alive(*svc);
         return false;
     };
-    auto stop_without_supervisor = [&]() {
+    auto stop_without_supervisor = [&](int supervisor_fd) {
+        if (supervisor_fd >= 0) {
+            struct stat state{};
+            // A crash can happen after fork but before the child PID is
+            // published. Only a clean shutdown clears the supervisor record;
+            // missing or dead child PID evidence alone cannot prove a stop.
+            if (::fstat(supervisor_fd, &state) != 0 || state.st_size != 0) {
+                SPDLOG_WARN(
+                    "services: '{}' has an unclean supervisor record; child state is unknown",
+                    name);
+                return false;
+            }
+        }
         // A live PID on its own could belong to a recycled process.
         if (child_alive()) {
             SPDLOG_WARN("services: cannot verify the child of '{}' without its supervisor", name);
@@ -638,7 +752,7 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
             SPDLOG_WARN("services: cannot open {}: {}", sup_path.string(), std::strerror(errno));
             return false;
         }
-        return stop_without_supervisor();
+        return stop_without_supervisor(-1);
     }
     struct Fd {
         int fd = -1;
@@ -649,56 +763,39 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
     } hold{fd};
 
     if (::flock(fd, LOCK_EX | LOCK_NB) == 0) {
-        return stop_without_supervisor();
+        return stop_without_supervisor(fd);
     }
     if (errno != EWOULDBLOCK && errno != EAGAIN) {
         SPDLOG_WARN("services: cannot lock {}: {}", sup_path.string(), std::strerror(errno));
         return false;
     }
 
-    // The supervisor normally holds this lock while its recorded PID is live.
-    const auto sup = read_pid_file(sup_path);
-    if (!sup) {
-        SPDLOG_WARN("services: supervisor lock for '{}' is busy but sup.pid has no pid", name);
+    const auto control = service_dir(config, name) / "control";
+    const int ctl = ::open(control.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+    if (ctl < 0) {
+        SPDLOG_WARN("services: '{}' has no responsive control channel; refusing PID signals", name);
         return false;
     }
-
-    if (::kill(static_cast<pid_t>(*sup), SIGTERM) != 0 && errno != ESRCH) {
-        SPDLOG_WARN("services: SIGTERM to supervisor of '{}' failed: {}", name,
-                    std::strerror(errno));
+    struct stat control_stat{};
+    if (::fstat(ctl, &control_stat) != 0 || !S_ISFIFO(control_stat.st_mode)) {
+        ::close(ctl);
+        return false;
     }
-
-    const uint32_t timeout_ms = timeout_secs * 1000;
-    uint32_t waited_ms = 0;
-    while (waited_ms < timeout_ms) {
-        if (!pid_alive(*sup) && !child_alive()) {
-            remove_pid_files();
-            return true;
+    const uint32_t timeout_ms = std::min(timeout_secs, uint32_t{60}) * 1000;
+    const bool sent = ::write(ctl, &timeout_ms, sizeof(timeout_ms)) == sizeof(timeout_ms);
+    ::close(ctl);
+    if (!sent)
+        return false;
+    for (uint32_t waited = 0; waited <= timeout_ms + STOP_KILL_GRACE_MS;
+         waited += STOP_POLL_INTERVAL_MS) {
+        if (::flock(fd, LOCK_EX | LOCK_NB) == 0) {
+            // Normal shutdown releases the lock only after reaping the child.
+            // A crashed supervisor leaves its child's PID behind: fail closed.
+            return stop_without_supervisor(fd);
         }
+        if (errno != EWOULDBLOCK && errno != EAGAIN)
+            return false;
         sleep_ms(STOP_POLL_INTERVAL_MS);
-        waited_ms += STOP_POLL_INTERVAL_MS;
-    }
-
-    SPDLOG_WARN("services: supervisor of '{}' did not stop within {}s, sending SIGKILL", name,
-                timeout_secs);
-    if (pid_alive(*sup)) {
-        // The double fork puts each service in a separate session. Check the
-        // child while the supervisor is still present to anchor its identity.
-        const pid_t session = ::getsid(static_cast<pid_t>(*sup));
-        if (auto svc = read_pid_file(svc_path);
-            svc && session > 0 && ::getsid(static_cast<pid_t>(*svc)) == session)
-            ::kill(static_cast<pid_t>(*svc), SIGKILL);
-        ::kill(static_cast<pid_t>(*sup), SIGKILL);
-    }
-
-    waited_ms = 0;
-    while (waited_ms < STOP_KILL_GRACE_MS) {
-        if (!pid_alive(*sup) && !child_alive()) {
-            remove_pid_files();
-            return true;
-        }
-        sleep_ms(STOP_POLL_INTERVAL_MS);
-        waited_ms += STOP_POLL_INTERVAL_MS;
     }
     return false;
 }
@@ -770,6 +867,116 @@ std::vector<std::string> stop_services_ordered(const Config& config,
             stopped.push_back(name);
     }
     return stopped;
+}
+
+bool service_affected_by_package(const ServiceSpec& spec, const std::string& package,
+                                 const PackageIndex* index) {
+    std::vector<std::string> pending{spec.upgrade_package.empty() ? spec.name
+                                                                  : spec.upgrade_package};
+    std::set<std::string> visited;
+    const auto changed = keg_name(package);
+    while (!pending.empty()) {
+        auto name = std::move(pending.back());
+        pending.pop_back();
+        if (!visited.insert(keg_name(name)).second)
+            continue;
+        if (keg_name(name) == changed)
+            return true;
+        if (index)
+            if (const auto* dependency = index->find(name))
+                pending.insert(pending.end(), dependency->dependencies.begin(),
+                               dependency->dependencies.end());
+    }
+    return false;
+}
+
+bool service_upgrade_authorized(const Config& config, const std::string& package,
+                                const PackageIndex* index) {
+    for (const auto& st : list_services(config)) {
+        auto spec = load_spec(config, st.name);
+        if (st.running && spec && spec->upgrade_restart &&
+            service_affected_by_package(*spec, package, index) && !spec->health_argv.empty())
+            return true;
+    }
+    return false;
+}
+
+bool service_healthy(const Config& config, const ServiceSpec& spec) {
+    if (spec.health_argv.empty() || spec.health_timeout_secs == 0 || spec.health_timeout_secs > 60)
+        return false;
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(spec.health_timeout_secs);
+    std::optional<int> child;
+    while (std::chrono::steady_clock::now() < deadline) {
+        const auto before = service_status(config, spec.name);
+        if (!before || !before->running || !before->svc_pid) {
+            // Startup publishes supervisor and child state separately. Allow
+            // initial publication within the same readiness deadline, but
+            // never hide a child disappearing after it was observed.
+            if (child)
+                return false;
+            sleep_ms(MONITOR_POLL_INTERVAL_MS);
+            continue;
+        }
+        if (child && child != before->svc_pid)
+            return false; // restart churn is not readiness
+        child = before->svc_pid;
+        const pid_t probe = ::fork();
+        if (probe < 0)
+            return false;
+        if (probe == 0) {
+            release_operation_locks_after_fork();
+            if (::setpgid(0, 0) != 0)
+                ::_exit(126);
+            if (!spec.working_dir.empty() && ::chdir(spec.working_dir.c_str()) != 0)
+                ::_exit(126);
+            for (const auto& [k, v] : spec.env)
+                ::setenv(k.c_str(), v.c_str(), 1);
+            std::vector<char*> argv;
+            for (const auto& arg : spec.health_argv)
+                argv.push_back(const_cast<char*>(arg.c_str()));
+            argv.push_back(nullptr);
+            ::execvp(argv[0], argv.data());
+            ::_exit(127);
+        }
+        ::setpgid(probe, probe);
+        bool completed = false;
+        bool owned = true;
+        while (std::chrono::steady_clock::now() < deadline) {
+            siginfo_t info{};
+            if (::waitid(P_PID, static_cast<id_t>(probe), &info, WEXITED | WNOHANG | WNOWAIT) ==
+                0) {
+                if (info.si_pid == probe) {
+                    completed = true;
+                    break;
+                }
+            } else if (errno != EINTR) {
+                owned = false;
+                break;
+            }
+            sleep_ms(MONITOR_POLL_INTERVAL_MS);
+        }
+        // WNOWAIT retains the leader's identity until the entire probe group
+        // has been killed. Its PID/PGID cannot be recycled before this reap.
+        if (!owned)
+            return false;
+        ::kill(-probe, SIGKILL);
+        int status = 0;
+        pid_t reaped;
+        do {
+            reaped = ::waitpid(probe, &status, 0);
+        } while (reaped < 0 && errno == EINTR);
+        if (!completed || reaped != probe)
+            return false;
+        const auto after = service_status(config, spec.name);
+        if (!after || !after->running || after->svc_pid != child ||
+            after->restart_count != before->restart_count)
+            return false;
+        if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+            return true;
+        sleep_ms(MONITOR_POLL_INTERVAL_MS);
+    }
+    return false;
 }
 
 // ---- Public API: logs -----------------------------------------------------

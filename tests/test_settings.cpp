@@ -96,6 +96,36 @@ TEST_SUITE("settings::get_setting") {
 
 TEST_SUITE("settings::set_setting") {
 
+    TEST_CASE("first numeric setting is typed and old strings are repaired") {
+        TmpDir tmp;
+        set_setting(tmp.path, "daemon.interval_secs", "3600");
+        auto s = read_settings(tmp.path);
+        REQUIRE(s.daemon.interval_secs.has_value());
+        CHECK(*s.daemon.interval_secs == 3600);
+        std::ifstream f(tmp.path / "config.json");
+        const auto j = nlohmann::json::parse(f);
+        CHECK(j["daemon"]["interval_secs"].is_number_unsigned());
+        f.close();
+
+        std::ofstream(tmp.path / "config.json") << R"({"daemon":{"interval_secs":"3600"}})";
+        set_setting(tmp.path, "daemon.interval_secs", "7200");
+        CHECK(read_settings(tmp.path).daemon.interval_secs == 7200);
+    }
+
+    TEST_CASE("invalid polling intervals do not change settings") {
+        TmpDir tmp;
+        set_setting(tmp.path, "daemon.interval_secs", "3600");
+        for (const std::string value :
+             {"", "0", "-1", "+1", " 1", "1 ", "1x", "1.5", "1e3", "18446744073709551616"}) {
+            INFO(value);
+            CHECK_THROWS_AS(set_setting(tmp.path, "daemon.interval_secs", value),
+                            std::invalid_argument);
+            CHECK(read_settings(tmp.path).daemon.interval_secs == 3600);
+        }
+        set_setting(tmp.path, "daemon.interval_secs", "18446744073709551615");
+        CHECK(get_setting(tmp.path, "daemon.interval_secs") == "18446744073709551615");
+    }
+
     TEST_CASE("set boolean to true") {
         TmpDir tmp;
         write_settings(tmp.path, Settings{});

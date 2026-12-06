@@ -12,6 +12,7 @@ never skip. This tests a local binary, not launchd scheduling or a release.
 
 import argparse
 from datetime import datetime, timezone
+import fcntl
 import hashlib
 import json
 import os
@@ -208,7 +209,11 @@ def main():
         require(current_bytes != seed_bytes, "daemon did not refresh the frozen index")
         for name in PACKAGES:
             require(current[name] != old[name], f"fresh upstream {name} is not newer than seed")
-        require(not (den_home / "daemon.pid").exists(), "one-shot daemon did not exit cleanly")
+        # The daemon now preserves its lock inode across invocations. Clean
+        # exit clears the PID and releases the lock instead of unlinking it.
+        with (den_home / "daemon.pid").open("r+") as daemon_lock:
+            require(not daemon_lock.read(), "one-shot daemon left its PID published")
+            fcntl.flock(daemon_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         require(not (home / "Library" / "LaunchAgents").exists(),
                 "journey unexpectedly created a LaunchAgent")
         require((live_plist.read_bytes() if live_plist.exists() else None) == original_plist,

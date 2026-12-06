@@ -15,6 +15,7 @@
 namespace den {
 
 namespace fs = std::filesystem;
+struct PackageIndex;
 
 enum class RestartPolicy {
     Never,
@@ -33,6 +34,11 @@ struct ServiceSpec {
     std::string working_dir;                              // empty = inherit
     RestartPolicy restart = RestartPolicy::Never;
     std::vector<std::string> depends_on; // names of services this depends on
+    // Explicit package ownership and restart permission. Empty defaults defer.
+    std::string upgrade_package;
+    bool upgrade_restart = false;
+    std::vector<std::string> health_argv;
+    uint32_t health_timeout_secs = 10;
 };
 
 struct ServiceStatus {
@@ -78,10 +84,10 @@ std::optional<ServiceSpec> resolve_service_spec(const Config& config, const std:
 /// observed within a few seconds).
 bool start_service(const Config& config, const ServiceSpec& spec);
 
-/// Stop a service. Checks that `sup.pid` is locked before signalling the
-/// recorded supervisor PID. Escalation checks the child's session against
-/// the supervisor's. A live child PID with no supervisor to corroborate it
-/// causes the stop to fail.
+/// Stop through the private control channel; clients never signal recorded PIDs.
+/// Legacy supervisors without a channel fail closed. Checks that `sup.pid` is locked before
+/// signalling the recorded supervisor PID. Escalation checks the child's session against the
+/// supervisor's. A live child PID with no supervisor to corroborate it causes the stop to fail.
 /// Returns true only once the supervisor and its service child are dead
 /// (or there was no service pid). `timeout_secs` is how long to wait after
 /// SIGTERM before SIGKILL.
@@ -91,6 +97,8 @@ bool stop_service(const Config& config, const std::string& name, uint32_t timeou
 /// before their dependencies (computed via each service's spec's
 /// `depends_on` list). Unknown services are skipped with a warning.
 /// Returns the names that stopped cleanly.
+std::vector<std::string> topo_stop_order(const Config& config,
+                                         const std::vector<std::string>& names);
 std::vector<std::string> stop_services_ordered(const Config& config,
                                                const std::vector<std::string>& names,
                                                uint32_t timeout_secs = 10);
@@ -100,6 +108,15 @@ std::optional<ServiceStatus> service_status(const Config& config, const std::str
 
 /// Snapshot status for every service that has a directory under services_root.
 std::vector<ServiceStatus> list_services(const Config& config);
+
+/// Run the explicitly configured readiness probe with a bounded process group.
+bool service_healthy(const Config& config, const ServiceSpec& spec);
+/// Whether a matching running service explicitly permits an upgrade attempt.
+/// This is permission to stop and recheck files, never evidence of quiescence.
+bool service_affected_by_package(const ServiceSpec& spec, const std::string& package,
+                                 const PackageIndex* index);
+bool service_upgrade_authorized(const Config& config, const std::string& package,
+                                const PackageIndex* index = nullptr);
 
 // ---- Logs ------------------------------------------------------------------
 

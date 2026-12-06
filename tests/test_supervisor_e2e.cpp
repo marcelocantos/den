@@ -253,6 +253,8 @@ static bool wait_for_supervisor_exit(const fs::path& den_home, const std::string
         std::ifstream f(sup);
         int pid = 0;
         f >> pid;
+        if (pid == 0)
+            return true;
         if (pid > 0 && ::kill(static_cast<pid_t>(pid), 0) != 0)
             return true; // pid file lingers but pid is gone
         sleep_ms(50);
@@ -580,20 +582,6 @@ TEST_CASE("socket API exposes supervisor state to external den processes" * doct
 
 TEST_CASE("socket API survives daemon restart" * doctest::skip(true) *
           doctest::description("T34: daemon socket API not yet implemented")) {
-    CHECK(false);
-}
-
-// ---------------------------------------------------------------------------
-// T52: Post-upgrade restart behaviour (SKIPPED — deferral policy absent)
-// ---------------------------------------------------------------------------
-
-TEST_CASE("supervisor restarts service cleanly after binary upgrade" * doctest::skip(true) *
-          doctest::description("T52: post-upgrade restart policy not yet implemented")) {
-    CHECK(false);
-}
-
-TEST_CASE("supervisor defers restart per T52 deferral policy" * doctest::skip(true) *
-          doctest::description("T52: post-upgrade deferral policy not yet implemented")) {
     CHECK(false);
 }
 

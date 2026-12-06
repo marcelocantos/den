@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "homebrew_provider.h"
+#include "../core/operation_lock.h"
 
 #include "../build/relocate.h"
 #include "../build/source_plan.h"
@@ -104,6 +105,10 @@ bool install_one_qualified(const Config& config, const Package& pkg) {
 }
 
 bool install_one(const Config& config, const Package& pkg) {
+    // Covers crash recovery, pour, relocation and receipt publication even
+    // when this provider is invoked outside the CLI (or from another home).
+    StoreMutationLock operation(config.store);
+    register_store_home(config.store, config.den_home);
     // Cask / app packages take a completely different path from Cellar bottles.
     // Dispatch before any bottle-tag / GHCR logic so "default" archives and
     // DMG/ZIP/PKG artifacts are handled by the cask installer.
@@ -389,6 +394,7 @@ bool HomebrewProvider::accepts(std::string_view /*name*/) const {
 
 InstallResult HomebrewProvider::install(const Config& config, std::string_view name,
                                         std::string_view /*version_hint*/) {
+    StoreMutationLock operation(config.store);
     if (!idx_) {
         throw UserError("HomebrewProvider::install requires a package index");
     }
@@ -498,6 +504,7 @@ InstallResult HomebrewProvider::install(const Config& config, std::string_view n
 }
 
 void HomebrewProvider::uninstall(const Config& config, std::string_view name) {
+    StoreMutationLock operation(config.store);
     // Casks den installed live under den's caskroom (not the shared Cellar).
     // Remove their apps/binaries via receipt-scoped uninstall.
     auto token = name;
