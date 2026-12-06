@@ -138,7 +138,7 @@ TEST_SUITE("inuse_detection") {
             struct sigaction ignore{};
             ignore.sa_handler = SIG_IGN;
             ignore.sa_flags = SA_NOCLDWAIT;
-            ::sigemptyset(&ignore.sa_mask);
+            sigemptyset(&ignore.sa_mask);
             if (::sigaction(SIGCHLD, &ignore, nullptr) != 0)
                 ::_exit(EXIT_FAILURE);
             int fd = -1;
