@@ -1,5 +1,9 @@
 # Colossus manual adoption — 2026-12-05
 
+The later [automatic-upgrade trial](colossus-auto-trial-2026-12-06.md) expands
+this adoption and enables a bounded maintenance daemon. The settings and
+exclusions below describe the original manual-only deployment.
+
 The scoped manual-use soak started on **2026-12-05 at 22:17:54 AEDT**
 (11:17:54 UTC). Den 0.18.0 is a local build, not a published release.
 
