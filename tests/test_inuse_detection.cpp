@@ -3,13 +3,10 @@
 
 // 🎯T72 verification harness — in-use file detection.
 //
-// Tests whether the daemon's in-use detector (not yet implemented) can
-// identify files under a fake Cellar path that are held open by a live child
-// process.  On macOS the expected implementation uses lsof; on Linux it
-// reads /proc/<pid>/maps.  All tests SKIP when the detector is absent.
-//
-// Upstream gap: src/daemon/ has no is_file_in_use() or equivalent surface.
-// These tests will SKIP until 🎯T51 lands that surface.
+// Exercises files held by live processes through the actual OS detector,
+// plus conservative macOS result classification when lsof cannot establish
+// that a keg is idle. The platform-independent feature guards below retain
+// compatibility with builds that do not expose the detector.
 
 #include <doctest.h>
 
@@ -29,9 +26,18 @@
 #define HAS_INUSE_DETECTOR 0
 #endif
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <string>
+
+#if defined(__APPLE__)
+#include "daemon/inuse_detail.h"
+
+#include <cerrno>
+#include <csignal>
+#include <cstdlib>
+#endif
 
 #if !defined(_WIN32)
 #include <fcntl.h>
@@ -73,6 +79,94 @@ struct InuseTmpDir {
 // ---------------------------------------------------------------------------
 
 TEST_SUITE("inuse_detection") {
+
+#if defined(__APPLE__)
+    TEST_CASE("only a complete empty lsof no-match result establishes an idle keg") {
+        InuseTmpDir tmp;
+        const fs::path file = tmp.path / "idle.dylib";
+        std::ofstream(file) << "idle\n";
+        const std::array requested{file};
+        constexpr int kLsofNoMatches = 1;
+        constexpr int kUnexpectedFailure = 2;
+        const int no_match = W_EXITCODE(kLsofNoMatches, 0);
+        const int success = W_EXITCODE(EXIT_SUCCESS, 0);
+        const int unexpected_failure = W_EXITCODE(kUnexpectedFailure, 0);
+        const auto classify = [&](std::string_view output, bool read_complete, bool wait_complete,
+                                  int status) {
+            return inuse_detail::classify_lsof_result(output, requested, read_complete,
+                                                      wait_complete, status);
+        };
+
+        const auto idle = classify("", true, true, no_match);
+        REQUIRE(idle.has_value());
+        CHECK(idle->empty());
+        CHECK_FALSE(classify("", false, true, no_match));
+        CHECK_FALSE(classify("", true, false, no_match));
+        CHECK_FALSE(classify("", true, true, SIGKILL));
+        CHECK_FALSE(classify("", true, true, unexpected_failure));
+        CHECK_FALSE(classify("", true, true, success));
+        CHECK_FALSE(classify("lsof: permission denied\n", true, true, no_match));
+        CHECK_FALSE(classify("p123\n", true, true, no_match));
+        CHECK_FALSE(classify("n" + file.string(), false, true, success));
+        CHECK_FALSE(classify("n/outside-the-requested-keg\n", true, true, success));
+
+        // Finding an actual requested open file is already enough to hold the
+        // keg, even if the stream or child status subsequently becomes unknown.
+        const std::string held = "p123\nn" + file.string() + "\n";
+        for (const auto& output : {held, "lsof: another file failed\n" + held}) {
+            const auto found = classify(output, false, false, SIGKILL);
+            REQUIRE(found.has_value());
+            CHECK(found->contains(fs::weakly_canonical(file)));
+        }
+    }
+
+    TEST_CASE("a real lsof child without wait status cannot establish an idle keg") {
+        InuseTmpDir tmp;
+        const fs::path file = tmp.path / "library.dylib";
+        std::ofstream(file) << "library\n";
+        bool hold_open = false;
+        SUBCASE("no open file is Unknown after automatic child reaping") {}
+        SUBCASE("open-file evidence remains InUse after automatic child reaping") {
+            hold_open = true;
+        }
+
+        const pid_t child = ::fork();
+        REQUIRE(child >= 0);
+        if (child == 0) {
+            // Change only this isolated process: the real lsof child will be
+            // automatically reaped, forcing the production waitpid to ECHILD.
+            struct sigaction ignore{};
+            ignore.sa_handler = SIG_IGN;
+            ignore.sa_flags = SA_NOCLDWAIT;
+            ::sigemptyset(&ignore.sa_mask);
+            if (::sigaction(SIGCHLD, &ignore, nullptr) != 0)
+                ::_exit(EXIT_FAILURE);
+            int fd = -1;
+            if (hold_open) {
+                fd = ::open(file.c_str(), O_RDONLY);
+                if (fd < 0)
+                    ::_exit(EXIT_FAILURE);
+            }
+            const auto result = files_in_use_under(tmp.path);
+            const auto expected = hold_open ? InUseProbe::InUse : InUseProbe::Unknown;
+            const bool child_was_reaped = ::waitpid(-1, nullptr, WNOHANG) == -1 && errno == ECHILD;
+            const bool correct =
+                result.probe == expected && child_was_reaped &&
+                (hold_open ? result.files == std::vector<fs::path>{file} : result.files.empty());
+            if (fd >= 0)
+                ::close(fd);
+            ::_exit(correct ? EXIT_SUCCESS : EXIT_FAILURE);
+        }
+        int status = 0;
+        pid_t waited;
+        do {
+            waited = ::waitpid(child, &status, 0);
+        } while (waited < 0 && errno == EINTR);
+        REQUIRE(waited == child);
+        REQUIRE(WIFEXITED(status));
+        CHECK(WEXITSTATUS(status) == EXIT_SUCCESS);
+    }
+#endif
 
     TEST_CASE("detector reports file held open by child process") {
 #if HAS_INUSE_DETECTOR == 0
@@ -160,6 +254,9 @@ TEST_SUITE("inuse_detection") {
         }
 
         CHECK_FALSE(den::is_file_in_use(idle_file));
+        const auto idle = den::files_in_use_under(tmp.path);
+        CHECK(idle.probe == den::InUseProbe::NotInUse);
+        CHECK(idle.files.empty());
 #endif
     }
 

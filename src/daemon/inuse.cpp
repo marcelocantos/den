@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "inuse.h"
+#include "inuse_detail.h"
 
 #include <spdlog/spdlog.h>
 
@@ -18,7 +19,6 @@
 #include <utility>
 
 #if defined(__APPLE__)
-#include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -82,9 +82,10 @@ std::optional<std::vector<fs::path>> regular_files_under(const fs::path& keg_roo
 // emits one record per open file; we only care about the `n` (name) field.
 //
 // Defensive notes:
-//   - pipe() or posix_spawn failure → nullopt (the probe did not run).
-//   - lsof exits non-zero when *none* of the listed files are open; that is
-//     the common case, not an error, so we still parse whatever it printed.
+//   - Failed setup, incomplete output or uncertain completion → nullopt,
+//     unless an earlier batch already proved a file is open.
+//   - lsof's no-match exit code also covers errors. Capture diagnostics too;
+//     only a complete, empty no-match result proves nothing is open.
 //   - We cap argument count per invocation to stay well under ARG_MAX.
 std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& paths) {
     std::set<fs::path> open;
@@ -121,36 +122,52 @@ std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& p
         int pipefd[2];
         if (::pipe(pipefd) != 0) {
             SPDLOG_WARN("inuse: pipe() failed: {}", std::strerror(errno));
-            return std::nullopt;
+            return open.empty() ? std::nullopt : std::optional{open};
         }
 
         posix_spawn_file_actions_t actions;
-        posix_spawn_file_actions_init(&actions);
-        // Child stdout → pipe write end; stderr → /dev/null.
-        posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO);
-        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-        posix_spawn_file_actions_addclose(&actions, pipefd[0]);
-        posix_spawn_file_actions_addclose(&actions, pipefd[1]);
+        int rc = posix_spawn_file_actions_init(&actions);
+        const bool actions_initialized = rc == 0;
+        // Capture stdout and diagnostics together. Ignoring stderr would make
+        // an error with exit code 1 indistinguishable from no matching files.
+        if (rc == 0)
+            rc = posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO);
+        if (rc == 0)
+            rc = posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDERR_FILENO);
+        if (rc == 0)
+            rc = posix_spawn_file_actions_addclose(&actions, pipefd[0]);
+        if (rc == 0)
+            rc = posix_spawn_file_actions_addclose(&actions, pipefd[1]);
+        if (rc != 0) {
+            SPDLOG_WARN("inuse: cannot configure lsof: {}", std::strerror(rc));
+            if (actions_initialized)
+                posix_spawn_file_actions_destroy(&actions);
+            ::close(pipefd[0]);
+            ::close(pipefd[1]);
+            return open.empty() ? std::nullopt : std::optional{open};
+        }
 
         pid_t pid = 0;
-        int rc = ::posix_spawn(&pid, kLsof, &actions, nullptr, argv.data(), environ);
+        rc = ::posix_spawn(&pid, kLsof, &actions, nullptr, argv.data(), environ);
         posix_spawn_file_actions_destroy(&actions);
         ::close(pipefd[1]); // parent never writes
 
         if (rc != 0) {
             SPDLOG_WARN("inuse: cannot spawn lsof: {}", std::strerror(rc));
             ::close(pipefd[0]);
-            return std::nullopt;
+            return open.empty() ? std::nullopt : std::optional{open};
         }
 
         // Drain child stdout.
         std::string out;
         std::array<char, 4096> buf{};
+        bool read_complete = false;
         for (;;) {
             ssize_t n = ::read(pipefd[0], buf.data(), buf.size());
             if (n > 0) {
                 out.append(buf.data(), static_cast<size_t>(n));
             } else if (n == 0) {
+                read_complete = true;
                 break; // EOF
             } else if (errno == EINTR) {
                 continue;
@@ -162,24 +179,21 @@ std::optional<std::set<fs::path>> lsof_open_names(const std::vector<fs::path>& p
         ::close(pipefd[0]);
 
         int status = 0;
-        while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
-            // retry on interruption
-        }
+        pid_t waited;
+        do {
+            waited = ::waitpid(pid, &status, 0);
+        } while (waited < 0 && errno == EINTR);
+        if (waited < 0)
+            SPDLOG_DEBUG("inuse: cannot reap lsof: {}", std::strerror(errno));
 
-        // Parse `n<path>` lines. Any name lsof emits corresponds to an open
-        // handle held by some process, so its presence means "in use".
-        size_t pos = 0;
-        while (pos < out.size()) {
-            size_t nl = out.find('\n', pos);
-            std::string line =
-                out.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
-            pos = (nl == std::string::npos) ? out.size() : nl + 1;
-            if (!line.empty() && line[0] == 'n') {
-                std::string name = line.substr(1);
-                if (!name.empty())
-                    open.insert(canonical_or_normal(fs::path(name)));
-            }
+        auto batch = inuse_detail::classify_lsof_result(
+            out, std::span<const fs::path>(paths).subspan(base, end - base), read_complete,
+            waited == pid, status);
+        if (!batch) {
+            SPDLOG_DEBUG("inuse: lsof did not establish a complete result");
+            return open.empty() ? std::nullopt : std::optional{open};
         }
+        open.insert(batch->begin(), batch->end());
     }
     return open;
 }
@@ -260,6 +274,41 @@ std::optional<std::set<fs::path>> proc_open_names(const std::set<fs::path>& targ
 #endif
 
 } // namespace
+
+#if defined(__APPLE__)
+std::optional<std::set<fs::path>>
+inuse_detail::classify_lsof_result(std::string_view output, std::span<const fs::path> requested,
+                                   bool read_complete, bool wait_complete, int wait_status) {
+    std::set<fs::path> targets;
+    for (const auto& path : requested)
+        targets.insert(canonical_or_normal(path));
+
+    std::set<fs::path> open;
+    size_t pos = 0;
+    while (pos < output.size()) {
+        const size_t end = output.find('\n', pos);
+        if (end == std::string_view::npos)
+            break; // an incomplete name record cannot establish which file was open
+        const auto line = output.substr(pos, end - pos);
+        pos = end + 1;
+        if (line.size() > 1 && line.front() == 'n') {
+            auto path = canonical_or_normal(fs::path(line.substr(1)));
+            if (targets.contains(path))
+                open.insert(std::move(path));
+        }
+    }
+    if (!open.empty())
+        return open; // definite open-file evidence survives an incomplete probe
+
+    // lsof uses 1 for both no matches and errors. A diagnostic or partial
+    // output therefore cannot establish a negative result, even with code 1.
+    constexpr int kLsofNoMatches = 1;
+    if (read_complete && wait_complete && WIFEXITED(wait_status) &&
+        WEXITSTATUS(wait_status) == kLsofNoMatches && output.empty())
+        return open;
+    return std::nullopt;
+}
+#endif
 
 bool is_file_in_use(const fs::path& file) {
     std::error_code ec;

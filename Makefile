@@ -100,3 +100,11 @@ BINARY ?= build/den
 verify-adoption:
 	@test -n "$(ADOPTION_ROOT)" || (echo "set ADOPTION_ROOT below scratch-root"; exit 2)
 	uv run python scripts/verify-adoption.py --binary "$(BINARY)" --root "$(ADOPTION_ROOT)"
+
+# Real daemon cycles against frozen old bottles and the live upstream index.
+# Use a short fresh root (e.g. den-a1) so bottle relocation remains portable.
+.PHONY: verify-auto-upgrade
+verify-auto-upgrade:
+	@test -n "$(AUTO_UPGRADE_ROOT)" || (echo "set AUTO_UPGRADE_ROOT below scratch-root"; exit 2)
+	@test -n "$(SEED_INDEX)" || (echo "set SEED_INDEX to a frozen upstream index"; exit 2)
+	uv run python scripts/verify-auto-upgrade.py --binary "$(BINARY)" --root "$(AUTO_UPGRADE_ROOT)" --seed-index "$(SEED_INDEX)"
