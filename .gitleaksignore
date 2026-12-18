@@ -1,0 +1,7 @@
+# Reviewed 2026-12-19: fake fixtures. Commit-less entries (file:rule:line) so a rebase
+# does not invalidate them. Never add a real credential here; rotate it instead.
+# Truncated stub PEM bodies (8-37 chars) in the Doctor PEM-permission tests.
+tests/test_config_mode.cpp:private-key:166
+tests/test_config_mode.cpp:private-key:171
+# Homebrew kubeseal formula in the dep-oracle corpus: the Kubernetes docs' sample Secret value.
+tests/corpus/dep_oracle/formulae/kubeseal.rb:generic-api-key:51
